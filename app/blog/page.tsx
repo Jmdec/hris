@@ -6,7 +6,7 @@ import { getPosts } from "@/lib/blog";
 export const metadata: Metadata = {
   title: "Blog",
   description:
-    "Ideas, updates, and lessons on web development, mobile apps, digital marketing, and branding from Infinitech Advertising Corporation in Makati, Philippines.",
+    "Ideas, updates, and lessons on web development, mobile apps, digital marketing, and branding from HRIS in Makati, Philippines.",
   alternates: { canonical: "/blog" },
 };
 

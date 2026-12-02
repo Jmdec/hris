@@ -339,7 +339,7 @@ export default function BlogList({ posts }: { posts: BlogPost[] }) {
       />
 
       <section className="relative mx-auto w-full max-w-7xl px-4 pb-12 pt-28 sm:px-6 lg:px-8">
-        <h1 className="sr-only">Infinitech Advertising Corporation Blog</h1>
+        <h1 className="sr-only">HRIS Blog</h1>
 
         {posts.length === 0 ? (
           <p className="py-12 text-center text-[#8a97bd]">

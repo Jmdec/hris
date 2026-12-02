@@ -10,17 +10,17 @@ type FaqItem = {
 // Keep answers short and factual: 1-2 sentences. Update when details change.
 const FAQS: FaqItem[] = [
   {
-    question: "What is Infinitech Advertising Corporation?",
+    question: "What is HRIS?",
     answer:
-      "Infinitech Advertising Corporation is a digital and creative company in Makati, Philippines. It specializes in web development and mobile app development, and also offers digital marketing, advertising, photography, videography, and branding.",
+      "HRIS is a digital and creative company in Makati, Philippines. It specializes in web development and mobile app development, and also offers digital marketing, advertising, photography, videography, and branding.",
   },
   {
-    question: "Where is Infinitech Advertising Corporation located?",
+    question: "Where is HRIS located?",
     answer:
       "The company is at Campos Rueda Building, 311 Urban Ave, Makati City, 1206 Metro Manila, Philippines. It serves businesses across Metro Manila and the rest of the Philippines.",
   },
   {
-    question: "What services does Infinitech Advertising Corporation offer?",
+    question: "What services does HRIS offer?",
     answer:
       "It offers web design and development, mobile app development, digital marketing and SEO, advertising, branding, photography, and videography.",
   },
@@ -45,7 +45,7 @@ const FAQS: FaqItem[] = [
   },
   {
     question: "Does Infinitech accept interns?",
-    answer: "Yes, Infinitech Advertising Corporation accepts interns.",
+    answer: "Yes, HRIS accepts interns.",
   },
 ];
 
@@ -94,8 +94,7 @@ export default function FaqSection() {
           </h2>
 
           <p className="mx-auto mt-4 max-w-xl text-base text-gray-300 sm:text-lg">
-            Quick answers about Infinitech Advertising Corporation and what we
-            can build for your business.
+            Quick answers about HRIS and what we can build for your business.
           </p>
         </div>
 

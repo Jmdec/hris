@@ -5,14 +5,14 @@ import Contact from "@/components/user/contact/contact";
 export const metadata: Metadata = {
   title: "Contact Us",
   description:
-    "Contact Infinitech Advertising Corporation in Makati, Philippines for web development, mobile app development, and digital marketing inquiries.",
+    "Contact HRIS in Makati, Philippines for web development, mobile app development, and digital marketing inquiries.",
   alternates: { canonical: "/contact" },
 };
 
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "ProfessionalService",
-  name: "Infinitech Advertising Corporation",
+  name: "HRIS",
   url: "https://infinitechphil.com",
   image: "https://infinitechphil.com/android-chrome-512x512.png",
   address: {

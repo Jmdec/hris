@@ -92,9 +92,9 @@ const isAnniversaryToday = (dateHired: unknown): boolean => {
  * Text only (company name), no logo.
  * ========================================================================== */
 
-const COMPANY_NAME = "INFINITECH ADVERTISING CORPORATION";
-const NAME_MAIN = "INFINITECH";
-const NAME_SUB = "ADVERTISING CORPORATION";
+const COMPANY_NAME = "HRIS";
+const NAME_MAIN = "HRIS";
+const NAME_SUB = "HRIS ADVERTISING CORPORATION";
 const LOADER_MESSAGES = [
   "Verifying your session",
   "Checking your permissions",

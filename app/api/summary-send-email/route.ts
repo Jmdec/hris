@@ -1,17 +1,18 @@
-import { NextResponse } from "next/server"
-import nodemailer from "nodemailer"
+import { NextResponse } from "next/server";
+import nodemailer from "nodemailer";
 
 interface CartItem {
-  planName: string
-  service: string
-  serviceTitle: string
-  price: number
-  billingPeriod: "monthly" | "yearly"
+  planName: string;
+  service: string;
+  serviceTitle: string;
+  price: number;
+  billingPeriod: "monthly" | "yearly";
 }
 
 export async function POST(request: Request) {
   try {
-    const { to, subject, cart, total, dateStr, timeStr, receiptNo } = await request.json()
+    const { to, subject, cart, total, dateStr, timeStr, receiptNo } =
+      await request.json();
 
     const transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST,
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
         user: process.env.SMTP_USERNAME,
         pass: process.env.SMTP_PASSWORD,
       },
-    })
+    });
 
     const itemsHtml = cart
       .map(
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
       </tr>
     `,
       )
-      .join("")
+      .join("");
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
             <div style="text-align: center; padding: 24px 20px; border-bottom: 1px solid #e5e7eb;">
               <img src="cid:logo" alt="Infinitech" style="height: 60px; margin-bottom: 12px;">
               <h1 style="margin: 0; font-size: 14px; font-weight: bold; color: #1f2937; text-transform: uppercase;">
-                Infinitech Advertising Corporation
+                HRIS
               </h1>
               <p style="margin: 8px 0 0; font-size: 12px; color: #6b7280; line-height: 1.4;">
                 311 Campos Rueda building, Urban Avenue,<br>
@@ -100,12 +101,14 @@ export async function POST(request: Request) {
           </div>
         </body>
       </html>
-    `
+    `;
 
     // Fetch the logo image and convert to base64
-    const logoResponse = await fetch("https://www.infinitechphil.com/images/logo.png")
-    const logoBuffer = await logoResponse.arrayBuffer()
-    const logoBase64 = Buffer.from(logoBuffer).toString('base64')
+    const logoResponse = await fetch(
+      "https://www.infinitechphil.com/images/logo.png",
+    );
+    const logoBuffer = await logoResponse.arrayBuffer();
+    const logoBase64 = Buffer.from(logoBuffer).toString("base64");
 
     await transporter.sendMail({
       from: process.env.SMTP_USERNAME,
@@ -114,17 +117,23 @@ export async function POST(request: Request) {
       html: htmlContent,
       attachments: [
         {
-          filename: 'logo.png',
+          filename: "logo.png",
           content: logoBase64,
-          encoding: 'base64',
-          cid: 'logo' // Content ID referenced in the HTML as src="cid:logo"
-        }
-      ]
-    })
+          encoding: "base64",
+          cid: "logo", // Content ID referenced in the HTML as src="cid:logo"
+        },
+      ],
+    });
 
-    return NextResponse.json({ success: true, message: "Email sent successfully" })
+    return NextResponse.json({
+      success: true,
+      message: "Email sent successfully",
+    });
   } catch (error) {
-    console.error("Email error:", error)
-    return NextResponse.json({ error: "Failed to send email" }, { status: 500 })
+    console.error("Email error:", error);
+    return NextResponse.json(
+      { error: "Failed to send email" },
+      { status: 500 },
+    );
   }
 }

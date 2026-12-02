@@ -1,30 +1,38 @@
-import { NextResponse } from "next/server"
-import nodemailer from "nodemailer"
+import { NextResponse } from "next/server";
+import nodemailer from "nodemailer";
 
 interface SurveyData {
-  id: number
-  survey_id: string
-  company_name: string
-  contact_person: string
-  email: string
-  phone: string
-  role: string
-  location: string
-  system_performance_issues?: string[]
-  process_workflow_issues?: string[]
-  reporting_data_issues?: string[]
-  hr_payroll_issues?: string[]
-  customer_sales_issues?: string[]
-  inventory_supply_chain_issues?: string[]
-  digital_marketing_issues?: string[]
-  pain_points?: string
-  ideal_system?: string
-  additional_comments?: string
+  id: number;
+  survey_id: string;
+  company_name: string;
+  contact_person: string;
+  email: string;
+  phone: string;
+  role: string;
+  location: string;
+  system_performance_issues?: string[];
+  process_workflow_issues?: string[];
+  reporting_data_issues?: string[];
+  hr_payroll_issues?: string[];
+  customer_sales_issues?: string[];
+  inventory_supply_chain_issues?: string[];
+  digital_marketing_issues?: string[];
+  pain_points?: string;
+  ideal_system?: string;
+  additional_comments?: string;
 }
 
 export async function POST(request: Request) {
   try {
-    const { to, contactPerson, companyName, surveyData, planType, selectedPlan, message } = await request.json()
+    const {
+      to,
+      contactPerson,
+      companyName,
+      surveyData,
+      planType,
+      selectedPlan,
+      message,
+    } = await request.json();
 
     const transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST,
@@ -34,63 +42,96 @@ export async function POST(request: Request) {
         user: process.env.SMTP_USERNAME,
         pass: process.env.SMTP_PASSWORD,
       },
-    })
+    });
 
-    const survey = surveyData as SurveyData
+    const survey = surveyData as SurveyData;
 
     // Identify challenges from survey data
-    const challenges: string[] = []
+    const challenges: string[] = [];
 
     if (survey.system_performance_issues?.length) {
-      challenges.push(...survey.system_performance_issues.map((issue) => `System Performance: ${issue}`))
+      challenges.push(
+        ...survey.system_performance_issues.map(
+          (issue) => `System Performance: ${issue}`,
+        ),
+      );
     }
     if (survey.process_workflow_issues?.length) {
-      challenges.push(...survey.process_workflow_issues.map((issue) => `Process & Workflow: ${issue}`))
+      challenges.push(
+        ...survey.process_workflow_issues.map(
+          (issue) => `Process & Workflow: ${issue}`,
+        ),
+      );
     }
     if (survey.reporting_data_issues?.length) {
-      challenges.push(...survey.reporting_data_issues.map((issue) => `Reporting & Data: ${issue}`))
+      challenges.push(
+        ...survey.reporting_data_issues.map(
+          (issue) => `Reporting & Data: ${issue}`,
+        ),
+      );
     }
     if (survey.hr_payroll_issues?.length) {
-      challenges.push(...survey.hr_payroll_issues.map((issue) => `HR & Payroll: ${issue}`))
+      challenges.push(
+        ...survey.hr_payroll_issues.map((issue) => `HR & Payroll: ${issue}`),
+      );
     }
     if (survey.customer_sales_issues?.length) {
-      challenges.push(...survey.customer_sales_issues.map((issue) => `Customer & Sales: ${issue}`))
+      challenges.push(
+        ...survey.customer_sales_issues.map(
+          (issue) => `Customer & Sales: ${issue}`,
+        ),
+      );
     }
     if (survey.inventory_supply_chain_issues?.length) {
-      challenges.push(...survey.inventory_supply_chain_issues.map((issue) => `Inventory & Supply Chain: ${issue}`))
+      challenges.push(
+        ...survey.inventory_supply_chain_issues.map(
+          (issue) => `Inventory & Supply Chain: ${issue}`,
+        ),
+      );
     }
     if (survey.digital_marketing_issues?.length) {
-      challenges.push(...survey.digital_marketing_issues.map((issue) => `Digital Marketing: ${issue}`))
+      challenges.push(
+        ...survey.digital_marketing_issues.map(
+          (issue) => `Digital Marketing: ${issue}`,
+        ),
+      );
     }
 
     // Build the challenge section
     const challengesHtml =
       challenges.length > 0
-        ? challenges.map((challenge) => `<li style="margin-bottom: 8px; font-size: 14px;">${challenge}</li>`).join("")
-        : '<li style="margin-bottom: 8px; font-size: 14px;">No specific challenges identified</li>'
+        ? challenges
+            .map(
+              (challenge) =>
+                `<li style="margin-bottom: 8px; font-size: 14px;">${challenge}</li>`,
+            )
+            .join("")
+        : '<li style="margin-bottom: 8px; font-size: 14px;">No specific challenges identified</li>';
 
     // Build the email content based on plan type
-    let planName = ""
-    let planDescription = ""
+    let planName = "";
+    let planDescription = "";
 
     if (planType === "juan-tap") {
-      planName = "Complimentary Offer"
+      planName = "Complimentary Offer";
       if (selectedPlan === "standard") {
         planDescription =
-          "Standard JuanTap Card - Access to basic digital profile features with essential business card capabilities"
+          "Standard JuanTap Card - Access to basic digital profile features with essential business card capabilities";
       } else if (selectedPlan === "premium") {
         planDescription =
-          "Premium JuanTap Card - Enhanced digital profile with advanced features, analytics, and priority support"
+          "Premium JuanTap Card - Enhanced digital profile with advanced features, analytics, and priority support";
       } else if (selectedPlan === "elite") {
         planDescription =
-          "Elite JuanTap Card - Premium metal NFC digital business card with white glove service and exclusive features"
+          "Elite JuanTap Card - Premium metal NFC digital business card with white glove service and exclusive features";
       }
     } else if (planType === "video") {
-      planName = "Free Video Shoot"
-      planDescription = "Professional video production package ideal for business promotion"
+      planName = "Free Video Shoot";
+      planDescription =
+        "Professional video production package ideal for business promotion";
     } else if (planType === "photo") {
-      planName = "Free Photo Shoot"
-      planDescription = "Professional photography session with edited digital copies for business use"
+      planName = "Free Photo Shoot";
+      planDescription =
+        "Professional photography session with edited digital copies for business use";
     }
 
     const surveyLinkHtml =
@@ -98,7 +139,7 @@ export async function POST(request: Request) {
         ? `<p style="font-size: 14px; color: #4b5563; margin: 12px 0;">
              To proceed, please visit: <a href="https://infinitechphil.com/juantap-survey" style="color: #1e40af; text-decoration: underline;">https://infinitechphil.com/juantap-survey</a>
            </p>`
-        : ""
+        : "";
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -226,7 +267,7 @@ export async function POST(request: Request) {
                 Thank you for your interest in our services
               </p>
               <div style="font-size: 12px; color: #9ca3af; margin-top: 16px;">
-                © ${new Date().getFullYear()} INFINITECH Advertising Corporation. All rights reserved.
+                © ${new Date().getFullYear()} HRIS. All rights reserved.
               </div>
             </div>
 
@@ -240,7 +281,7 @@ export async function POST(request: Request) {
           </div>
         </body>
       </html>
-    `
+    `;
 
     await transporter.sendMail({
       from: `"INFINITECH" <${process.env.SMTP_USERNAME}>`,
@@ -250,11 +291,14 @@ export async function POST(request: Request) {
       text:
         message ||
         `Good day ${contactPerson},\n\nThank you for completing our survey. We've identified several challenges from your responses and would like to offer you a complimentary ${planName} package.\n\nIdentified Challenges:\n${challenges.map((c) => `- ${c}`).join("\n")}\n\nWe look forward to discussing how we can help.\n\nBest regards,\nThe INFINITECH Team`,
-    })
+    });
 
-    return NextResponse.json({ success: true, message: "Challenge email sent successfully" })
+    return NextResponse.json({
+      success: true,
+      message: "Challenge email sent successfully",
+    });
   } catch (error) {
-    console.error("Email error:", error)
+    console.error("Email error:", error);
     return NextResponse.json(
       {
         success: false,
@@ -262,6 +306,6 @@ export async function POST(request: Request) {
         details: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 },
-    )
+    );
   }
 }

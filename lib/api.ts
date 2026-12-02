@@ -201,7 +201,7 @@ export async function deleteTardiness(id: number): Promise<void> {
 
 // ── Payslip image (admin) ────────────────────────────────────────
 
-export const COMPANY_NAME = "INFINITECH ADVERTISING CORPORATION";
+export const COMPANY_NAME = "HRIS";
 export const COMPANY_ADDRESS =
   "Unit 311, Campos Rueda Building, Urban Ave. Makati City";
 

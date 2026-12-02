@@ -65,7 +65,7 @@ const footer = {
 export const Inquiry = ({ name, email, phone, message }: Props) => (
   <Html>
     <Head />
-    <Preview>New Inquiry Received - Infinitech Advertising Corporation</Preview>
+    <Preview>New Inquiry Received - HRIS</Preview>
     <Body style={main}>
       <Container style={container}>
         <Section style={box}>

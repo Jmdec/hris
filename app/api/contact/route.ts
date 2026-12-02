@@ -3,7 +3,13 @@ import nodemailer from "nodemailer";
 export async function POST(req: Request) {
   const { name, email, phone, message, receiver } = await req.json();
 
-  console.log("📩 New Inquiry Received:", { name, email, phone, message, receiver });
+  console.log("📩 New Inquiry Received:", {
+    name,
+    email,
+    phone,
+    message,
+    receiver,
+  });
 
   try {
     const transporter = nodemailer.createTransport({
@@ -61,7 +67,7 @@ export async function POST(req: Request) {
     await transporter.sendMail({
       from: `"${name}" <${process.env.SMTP_USERNAME}>`,
       to: receiver || process.env.SMTP_RECEIVER,
-      subject: "📩 New Inquiry - Infinitech Advertising Corporation",
+      subject: "📩 New Inquiry - HRIS",
       html: htmlContent,
       attachments: [
         {
@@ -75,13 +81,13 @@ export async function POST(req: Request) {
     console.log("✅ Email sent successfully!");
     return new Response(
       JSON.stringify({ code: 200, message: "Inquiry Sent Successfully!" }),
-      { status: 200 }
+      { status: 200 },
     );
   } catch (error) {
     console.error("❌ Send Inquiry Error:", error);
     return new Response(
       JSON.stringify({ code: 500, message: "Something Went Wrong" }),
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

@@ -31,7 +31,7 @@ export interface EmployeeLookup {
 export type CompanyKey = "infinitech" | "abic";
 
 export const COMPANY_OPTIONS: { value: CompanyKey; label: string }[] = [
-  { value: "infinitech", label: "Infinitech Advertising Corporation" },
+  { value: "infinitech", label: "HRIS" },
   { value: "abic", label: "ABIC Realty & Consultancy Corporation" },
 ];
 

@@ -79,7 +79,7 @@ type Layout = "it" | "default";
 const LETTERHEADS = {
   main: {
     company: "INFINITECH ADVERTISING",
-    companyLong: "INFINITECH ADVERTISING CORPORATION",
+    companyLong: "HRIS",
     logo: "public/email/logo.png", // CHANGED (was "infinitech-logo.png")
     logoSize: { width: 118, height: 65 }, // 118 * 330 / 600
     addressLines: [
@@ -87,8 +87,7 @@ const LETTERHEADS = {
       "(02) 8646-1636",
     ],
     footer: {
-      boldLine:
-        "INFINITECH Advertising Corporation - 311 Campos Rueda Building, Urban Avenue, Makati City",
+      boldLine: "HRIS - 311 Campos Rueda Building, Urban Avenue, Makati City",
       line: "Tel no.: (02)7001-6157 | Mobile no.: (+63) 962-253-0149 | Email: infinitechcorp.ph@gmail.com",
     },
   },

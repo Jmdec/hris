@@ -2,14 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { poetsen_one } from "@/config/fonts";
-import {
-  Card,
-  CardBody,
-  Checkbox,
-  Button,
-  Link,
-  Input,
-} from "@heroui/react";
+import { Card, CardBody, Checkbox, Button, Link, Input } from "@heroui/react";
 import { capitalize, formatNumber } from "@/utils/formatters";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
@@ -40,21 +33,23 @@ const Quote = () => {
   const [total, setTotal] = useState(0);
   const [logo, setLogo] = useState("");
   const [logoAspectRatio, setLogoAspectRatio] = useState(1);
-  
+
   // Client information state
   const [clientInfo, setClientInfo] = useState({
     name: "",
     address: "",
     phone: "",
-    email: ""
+    email: "",
   });
 
   // Get only selected services
   const getSelectedServices = () => {
-    return services.map(category => ({
-      ...category,
-      services: category.services.filter(service => service.isSelected)
-    })).filter(category => category.services.length > 0);
+    return services
+      .map((category) => ({
+        ...category,
+        services: category.services.filter((service) => service.isSelected),
+      }))
+      .filter((category) => category.services.length > 0);
   };
 
   // Generate PDF with clean layout and proper alignment
@@ -71,15 +66,15 @@ const Quote = () => {
     if (logo) {
       const maxLogoWidth = 250;
       const maxLogoHeight = 130;
-      
+
       let logoWidth = maxLogoWidth;
       let logoHeight = maxLogoWidth / logoAspectRatio;
-      
+
       if (logoHeight > maxLogoHeight) {
         logoHeight = maxLogoHeight;
         logoWidth = maxLogoHeight * logoAspectRatio;
       }
-      
+
       const logoX = (pageWidth - logoWidth) / 2;
       pdf.addImage(logo, "PNG", logoX, y, logoWidth, logoHeight);
       y += logoHeight + 30;
@@ -124,9 +119,7 @@ const Quote = () => {
       ? ["Package", "Inclusions", "Total (1 year)", "Monthly (12 months)"]
       : ["Package", "Inclusions", "One-Time Price (P)"];
 
-    const colWidths = hasMonthlyPricing
-      ? [100, 220, 90, 110]
-      : [130, 240, 120];
+    const colWidths = hasMonthlyPricing ? [100, 220, 90, 110] : [130, 240, 120];
 
     const colX = [40];
     for (let i = 1; i < colWidths.length; i++) {
@@ -158,7 +151,7 @@ const Quote = () => {
     };
 
     const allServices = selectedServices.flatMap((cat) =>
-      cat.services.map((s) => ({ ...s, category: cat.category }))
+      cat.services.map((s) => ({ ...s, category: cat.category })),
     );
 
     allServices.forEach((service, idx) => {
@@ -166,7 +159,7 @@ const Quote = () => {
         ? service.description.filter((d) => !d.includes("Everything in"))
         : [service.description];
       const wrappedDesc = descItems.flatMap((line) =>
-        pdf.splitTextToSize(`• ${line}`, colWidths[1] - 12)
+        pdf.splitTextToSize(`• ${line}`, colWidths[1] - 12),
       );
 
       const rowHeight = Math.max(35 + wrappedDesc.length * 10, 45);
@@ -192,7 +185,7 @@ const Quote = () => {
         pdf.text(
           `P${formatNumber(service.monthly ?? Math.round(service.price / 12))}`,
           colX[3] + 20,
-          y + 20
+          y + 20,
         );
       } else {
         pdf.text(`P${formatNumber(service.price)}`, colX[2] + 20, y + 20);
@@ -210,7 +203,11 @@ const Quote = () => {
 
     if (hasMonthlyPricing) {
       pdf.text(`P${formatNumber(total)}`, colX[2] + 20, y + 17);
-      pdf.text(`P${formatNumber(Math.round(total / 12))}`, colX[3] + 20, y + 17);
+      pdf.text(
+        `P${formatNumber(Math.round(total / 12))}`,
+        colX[3] + 20,
+        y + 17,
+      );
     } else {
       pdf.text(`P${formatNumber(total)}`, colX[2] + 20, y + 17);
     }
@@ -220,16 +217,16 @@ const Quote = () => {
     pdf.setTextColor(100, 100, 100);
     pdf.setFontSize(9);
     pdf.text(
-      "INFINITECH Advertising Corporation - 311 Campos Rueda Bldg, Urban Ave, Makati City",
+      "HRIS - 311 Campos Rueda Bldg, Urban Ave, Makati City",
       pageWidth / 2,
       pageHeight - 60,
-      { align: "center" }
+      { align: "center" },
     );
     pdf.text(
       "Tel: (02) 7001-6157 | (+63) 962-253-0149 | Email: infinitechcorp.ph@gmail.com",
       pageWidth / 2,
       pageHeight - 45,
-      { align: "center" }
+      { align: "center" },
     );
 
     return pdf;
@@ -259,7 +256,7 @@ const Quote = () => {
       reader.onloadend = () => {
         const base64 = reader.result as string;
         setLogo(base64);
-        
+
         const img = new Image();
         img.onload = () => {
           setLogoAspectRatio(img.width / img.height);
@@ -275,7 +272,7 @@ const Quote = () => {
   useEffect(() => {
     if (plan && plans[plan]) {
       const categorizedServices: ServiceCategory[] = Object.entries(
-        plans[plan]
+        plans[plan],
       ).map(([category, serviceList]) => ({
         category,
         services: serviceList.map((s) => ({ ...s, isSelected: true })),
@@ -293,22 +290,24 @@ const Quote = () => {
         sum +
         category.services.reduce(
           (catSum, s) => catSum + (s.isSelected ? s.price : 0),
-          0
+          0,
         ),
-      0
+      0,
     );
     setTotal(result);
   }, [services]);
 
   // Flatten services for website and mobile plans to display in rows
   const getAllServices = () => {
-    const allServices: Array<Service & { categoryIndex: number; serviceIndex: number }> = [];
+    const allServices: Array<
+      Service & { categoryIndex: number; serviceIndex: number }
+    > = [];
     services.forEach((category, catIdx) => {
       category.services.forEach((service, svcIdx) => {
         allServices.push({
           ...service,
           categoryIndex: catIdx,
-          serviceIndex: svcIdx
+          serviceIndex: svcIdx,
         });
       });
     });
@@ -321,7 +320,10 @@ const Quote = () => {
     if (selectedServices.length === 0) return null;
 
     return (
-      <div ref={printRef} className="absolute -left-[9999px] bg-white p-8 min-w-[600px]">
+      <div
+        ref={printRef}
+        className="absolute -left-[9999px] bg-white p-8 min-w-[600px]"
+      >
         <div className="mb-8">
           <h2 className="text-2xl font-bold capitalize mb-4 text-gray-800">
             {plan} Plan - Selected Services
@@ -329,47 +331,57 @@ const Quote = () => {
           <div className="w-24 h-1 bg-gradient-to-r from-blue-600 to-blue-400 rounded-full mb-6"></div>
         </div>
 
-        {(plan === "website" || plan === "mobile") ? (
+        {plan === "website" || plan === "mobile" ? (
           <div className="space-y-4 mb-8">
-            {selectedServices.flatMap(category => category.services).map((service, idx) => (
-              <div key={idx} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                <div className="flex justify-between items-start">
-                  <div className="flex-1">
-                    <h4 className="font-semibold text-lg text-gray-800 mb-2">{service.name}</h4>
-                    <div className="text-gray-600 text-sm">
-                      {Array.isArray(service.description) ? (
-                        <ul className="space-y-1">
-                          {service.description.map((item, idx) => (
-                            <li key={idx} className="flex items-start gap-2">
-                              {item.includes("Everything in") || item.includes(", plus:") ? (
-                                <span className="font-medium">{item}</span>
-                              ) : (
-                                <>
-                                  <span className="text-blue-600 mt-1">•</span>
-                                  <span>{item}</span>
-                                </>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p>{service.description}</p>
+            {selectedServices
+              .flatMap((category) => category.services)
+              .map((service, idx) => (
+                <div
+                  key={idx}
+                  className="border border-gray-200 rounded-lg p-4 bg-gray-50"
+                >
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1">
+                      <h4 className="font-semibold text-lg text-gray-800 mb-2">
+                        {service.name}
+                      </h4>
+                      <div className="text-gray-600 text-sm">
+                        {Array.isArray(service.description) ? (
+                          <ul className="space-y-1">
+                            {service.description.map((item, idx) => (
+                              <li key={idx} className="flex items-start gap-2">
+                                {item.includes("Everything in") ||
+                                item.includes(", plus:") ? (
+                                  <span className="font-medium">{item}</span>
+                                ) : (
+                                  <>
+                                    <span className="text-blue-600 mt-1">
+                                      •
+                                    </span>
+                                    <span>{item}</span>
+                                  </>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p>{service.description}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-right ml-4">
+                      <div className="text-2xl font-bold text-blue-600">
+                        P{formatNumber(service.price)}
+                      </div>
+                      {service.monthly && (
+                        <div className="text-sm text-gray-500">
+                          P{formatNumber(service.monthly)} / month
+                        </div>
                       )}
                     </div>
                   </div>
-                  <div className="text-right ml-4">
-                    <div className="text-2xl font-bold text-blue-600">
-                      P{formatNumber(service.price)}
-                    </div>
-                    {service.monthly && (
-                      <div className="text-sm text-gray-500">
-                        P{formatNumber(service.monthly)} / month
-                      </div>
-                    )}
-                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
         ) : (
           <div className="space-y-8 mb-8">
@@ -380,20 +392,33 @@ const Quote = () => {
                 </h3>
                 <div className="space-y-4">
                   {categoryBlock.services.map((service, idx) => (
-                    <div key={idx} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+                    <div
+                      key={idx}
+                      className="border border-gray-200 rounded-lg p-4 bg-gray-50"
+                    >
                       <div className="flex justify-between items-start">
                         <div className="flex-1">
-                          <h4 className="font-semibold text-lg text-gray-800 mb-2">{service.name}</h4>
+                          <h4 className="font-semibold text-lg text-gray-800 mb-2">
+                            {service.name}
+                          </h4>
                           <div className="text-gray-600 text-sm">
                             {Array.isArray(service.description) ? (
                               <ul className="space-y-1">
                                 {service.description.map((item, idx) => (
-                                  <li key={idx} className="flex items-start gap-2">
-                                    {item.includes("Everything in") || item.includes(", plus:") ? (
-                                      <span className="font-medium">{item}</span>
+                                  <li
+                                    key={idx}
+                                    className="flex items-start gap-2"
+                                  >
+                                    {item.includes("Everything in") ||
+                                    item.includes(", plus:") ? (
+                                      <span className="font-medium">
+                                        {item}
+                                      </span>
                                     ) : (
                                       <>
-                                        <span className="text-blue-600 mt-1">•</span>
+                                        <span className="text-blue-600 mt-1">
+                                          •
+                                        </span>
                                         <span>{item}</span>
                                       </>
                                     )}
@@ -427,7 +452,9 @@ const Quote = () => {
         <div className="border-t-2 border-gray-300 pt-4">
           <div className="flex justify-end items-center gap-4">
             <span className="text-2xl font-bold text-gray-700">Total:</span>
-            <span className="text-3xl font-bold text-blue-600">P{formatNumber(total)}</span>
+            <span className="text-3xl font-bold text-blue-600">
+              P{formatNumber(total)}
+            </span>
           </div>
         </div>
       </div>
@@ -440,7 +467,9 @@ const Quote = () => {
         {/* Header - Added more top padding */}
         <div className="flex flex-col md:flex-row justify-between gap-4 pb-16">
           <div className="max-w-4xl">
-            <h1 className={`text-5xl text-accent mb-4 ${poetsen_one.className}`}>
+            <h1
+              className={`text-5xl text-accent mb-4 ${poetsen_one.className}`}
+            >
               GET A QUOTE
             </h1>
             <h1 className={`text-4xl text-primary ${poetsen_one.className}`}>
@@ -458,25 +487,33 @@ const Quote = () => {
               label="Client Name"
               placeholder="Enter client name"
               value={clientInfo.name}
-              onChange={(e) => setClientInfo({...clientInfo, name: e.target.value})}
+              onChange={(e) =>
+                setClientInfo({ ...clientInfo, name: e.target.value })
+              }
             />
             <Input
               label="Address"
               placeholder="Enter address"
               value={clientInfo.address}
-              onChange={(e) => setClientInfo({...clientInfo, address: e.target.value})}
+              onChange={(e) =>
+                setClientInfo({ ...clientInfo, address: e.target.value })
+              }
             />
             <Input
               label="Phone Number"
               placeholder="Enter phone number"
               value={clientInfo.phone}
-              onChange={(e) => setClientInfo({...clientInfo, phone: e.target.value})}
+              onChange={(e) =>
+                setClientInfo({ ...clientInfo, phone: e.target.value })
+              }
             />
             <Input
               label="Email Address"
               placeholder="Enter email address"
               value={clientInfo.email}
-              onChange={(e) => setClientInfo({...clientInfo, email: e.target.value})}
+              onChange={(e) =>
+                setClientInfo({ ...clientInfo, email: e.target.value })
+              }
             />
           </div>
         </div>
@@ -497,10 +534,18 @@ const Quote = () => {
                     <CardBody className="flex flex-col items-center justify-center gap-2">
                       <div className="text-gray-500">
                         {name === "website" && <LuGlobe className="w-5 h-5" />}
-                        {name === "mobile" && <LuSmartphone className="w-5 h-5" />}
-                        {name === "juantap" && <LuCreditCard className="w-5 h-5" />}
-                        {name === "photography" && <LuCamera className="w-5 h-5" />}
-                        {name === "multimedia" && <LuVideo className="w-5 h-5" />}
+                        {name === "mobile" && (
+                          <LuSmartphone className="w-5 h-5" />
+                        )}
+                        {name === "juantap" && (
+                          <LuCreditCard className="w-5 h-5" />
+                        )}
+                        {name === "photography" && (
+                          <LuCamera className="w-5 h-5" />
+                        )}
+                        {name === "multimedia" && (
+                          <LuVideo className="w-5 h-5" />
+                        )}
                         {name === "social" && <LuUsers className="w-5 h-5" />}
                       </div>
                       <div
@@ -541,8 +586,12 @@ const Quote = () => {
                           isSelected={service.isSelected}
                           onChange={() => {
                             const updated = [...services];
-                            updated[service.categoryIndex].services[service.serviceIndex].isSelected =
-                              !updated[service.categoryIndex].services[service.serviceIndex].isSelected;
+                            updated[service.categoryIndex].services[
+                              service.serviceIndex
+                            ].isSelected =
+                              !updated[service.categoryIndex].services[
+                                service.serviceIndex
+                              ].isSelected;
                             setServices(updated);
                           }}
                         >
@@ -570,7 +619,9 @@ const Quote = () => {
                                     <p className="font-medium mb-1">{item}</p>
                                   ) : (
                                     <div className="flex items-start gap-2">
-                                      <span className="text-primary mt-1.5">•</span>
+                                      <span className="text-primary mt-1.5">
+                                        •
+                                      </span>
                                       <span>{item}</span>
                                     </div>
                                   )}
@@ -597,7 +648,10 @@ const Quote = () => {
           )}
 
           {/* Services grouped by category for other plans */}
-          {(plan === "juantap" || plan === "photography" || plan === "multimedia" || plan === "social") && (
+          {(plan === "juantap" ||
+            plan === "photography" ||
+            plan === "multimedia" ||
+            plan === "social") && (
             <div className="flex flex-col gap-8" ref={quotationRef}>
               <div>
                 <div className="mb-6">
@@ -651,10 +705,14 @@ const Quote = () => {
                                     <div key={idx}>
                                       {item.includes("Everything in") ||
                                       item.includes(", plus:") ? (
-                                        <p className="font-medium mb-1">{item}</p>
+                                        <p className="font-medium mb-1">
+                                          {item}
+                                        </p>
                                       ) : (
                                         <div className="flex items-start gap-2">
-                                          <span className="text-primary mt-1.5">•</span>
+                                          <span className="text-primary mt-1.5">
+                                            •
+                                          </span>
                                           <span>{item}</span>
                                         </div>
                                       )}

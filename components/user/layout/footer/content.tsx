@@ -14,18 +14,15 @@ const Content = ({ onOpenSupport }: ContentProps) => {
       <div className="flex flex-col">
         <div className="text-center lg:text-start">
           <h1 className="font-bold text-xl">
-            <span className="text-white">
-              INFINITECH ADVERTISING CORPORATION
-            </span>
+            <span className="text-white">HRIS</span>
           </h1>
         </div>
 
         <p className="text-md text-gray-300 mt-2 w-full lg:max-w-md text-justify lg:text-start">
-          Infinitech Advertising Corporation specializes in providing customized
-          IT solutions that enhance online visibility and streamline business
-          processes. We are committed to empowering businesses with innovative
-          web development and system development services tailored to their
-          unique needs.
+          HRIS specializes in providing customized IT solutions that enhance
+          online visibility and streamline business processes. We are committed
+          to empowering businesses with innovative web development and system
+          development services tailored to their unique needs.
         </p>
       </div>
 

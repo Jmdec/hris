@@ -62,11 +62,11 @@ const Page = async ({ params }: Props) => {
     datePublished: post.publishedAt ?? undefined,
     author: {
       "@type": post.author ? "Person" : "Organization",
-      name: post.author || "Infinitech Advertising Corporation",
+      name: post.author || "HRIS",
     },
     publisher: {
       "@type": "Organization",
-      name: "Infinitech Advertising Corporation",
+      name: "HRIS",
       logo: {
         "@type": "ImageObject",
         url: "https://infinitechphil.com/android-chrome-512x512.png",

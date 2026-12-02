@@ -6,7 +6,7 @@ import FaqSection from "@/components/faq-section";
 export const metadata: Metadata = {
   title: "FAQ",
   description:
-    "Frequently asked questions about Infinitech Advertising Corporation, a web development, mobile app development, and digital marketing company in Makati, Philippines.",
+    "Frequently asked questions about HRIS, a web development, mobile app development, and digital marketing company in Makati, Philippines.",
   alternates: {
     canonical: "/faq",
   },

@@ -60,7 +60,7 @@ const Hero = () => {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/infinitech-logo.png"
-            alt="Infinitech Advertising Corporation logo"
+            alt="HRIS logo"
             className="h-auto w-full object-contain"
           />
         </div>

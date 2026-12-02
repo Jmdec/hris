@@ -64,9 +64,7 @@ const footer = {
 export const Quotation = () => (
   <Html>
     <Head />
-    <Preview>
-      New Quotation Request - Infinitech Advertising Corporation
-    </Preview>
+    <Preview>New Quotation Request - HRIS</Preview>
     <Body style={main}>
       <Container style={container}>
         <Section style={box}>

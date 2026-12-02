@@ -470,7 +470,7 @@ function EmployeeIdCard({
             ) : (
               <>
                 <NextImage
-                  alt="Infinitech Advertising Corporation logo"
+                  alt="HRIS logo"
                   className="brand-logo"
                   height={1140}
                   priority
@@ -598,9 +598,7 @@ function EmployeeIdCard({
             <div className="ceo-line" />
             <p className="abs ceo-title">Chief Executive Officer</p>
             <p className="abs co-name">
-              {template === "glimit"
-                ? "G-LIMIT STUDIO"
-                : "INFINITECH ADVERTISING CORPORATION"}
+              {template === "glimit" ? "G-LIMIT STUDIO" : "HRIS"}
             </p>
             <p className="abs co-addr">
               Unit 311, Campos Rueda Bldg., Urban Ave., Makati City

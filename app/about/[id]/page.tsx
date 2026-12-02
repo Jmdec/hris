@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   return {
     title: `${member.name} - ${position}`,
-    description: `${member.name}, ${position} at Infinitech Advertising Corporation, a web and mobile app development company in Makati, Philippines.`,
+    description: `${member.name}, ${position} at HRIS, a web and mobile app development company in Makati, Philippines.`,
     alternates: { canonical: `/about/members/${id}` },
     robots: { index: false, follow: true },
   };

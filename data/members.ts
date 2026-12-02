@@ -3,7 +3,7 @@ export const members = [
   {
     name: "Angelle Sarmiento",
     facebookname: "ABIC Realty & Consultancy Corporation",
-    facebooknames: "Infinitech Advertising Corporation",
+    facebooknames: "HRIS",
     position: "Chief Executive Officer",
     image: "angelle.png",
     email: "abicrealtyph@gmail.com",
@@ -18,13 +18,13 @@ export const members = [
     },
     href: "https://www.facebook.com/people/ABIC-Realty-Consultancy-Corporation/61576086213534/",
     hrefs: "https://www.facebook.com/profile.php?id=100080647808810",
-    company: "abicrealtyph.com | Infinitech Advertising Corporation",
+    company: "abicrealtyph.com | HRIS",
   },
   // 2. COO & President
   // {
   //   name: "Zoe Li",
   //   facebookname: "ABIC Realty & Consultancy Corporation",
-  //   facebooknames: "Infinitech Advertising Corporation",
+  //   facebooknames: "HRIS",
   //   position:
   //     "Chief Operating Officer - Advance Beyond International Consulting Corp. | Chief Executive Officer - ABIC Realty & Consultancy Corp. | Chief Operating Officer - ABIC Manpower Corp. | President - Infinitech Advertising Corp.",
   //   image: "zoe.png",
@@ -44,7 +44,7 @@ export const members = [
   //       href: "https://www.facebook.com/people/ABIC-Realty-Consultancy-Corporation/61576086213534/",
   //     },
   //     {
-  //       name: "Infinitech Advertising Corporation",
+  //       name: "HRIS",
   //       href: "https://www.facebook.com/profile.php?id=100080647808810",
   //     },
   //     {
@@ -63,7 +63,7 @@ export const members = [
   //     "infinitechphil.com",
   //   ],
   //   company:
-  //     "ABIC Realty & Consultancy Corporation | Infinitech Advertising Corporation",
+  //     "ABIC Realty & Consultancy Corporation | HRIS",
   // },
   // 3. Executive Assistant
   {

@@ -45,7 +45,7 @@ export interface CompanyProfile {
 
 export const COMPANY_PROFILES: Record<CompanyKey, CompanyProfile> = {
   infinitech: {
-    name: process.env.COE_COMPANY_NAME ?? "INFINITECH ADVERTISING CORPORATION",
+    name: process.env.COE_COMPANY_NAME ?? "HRIS",
     logoFile: process.env.COE_INFINITECH_LOGO_FILE ?? "logo.png",
     // Infinitech's mark carries a two-line subtext ("INFINITECH" /
     // "ADVERTISING CORPORATION") that reads as blurry/compressed at the

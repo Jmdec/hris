@@ -41,11 +41,8 @@ const Contact = () => {
             Get in touch
           </h1>
           <p className="mt-5 text-[#8a97bd]">
-            Reach out to{" "}
-            <strong className="text-white">
-              Infinitech Advertising Corporation
-            </strong>{" "}
-            for inquiries about web and system development solutions.
+            Reach out to <strong className="text-white">HRIS</strong> for
+            inquiries about web and system development solutions.
           </p>
         </div>
 
@@ -75,7 +72,7 @@ const Contact = () => {
             className={`${glass} relative flex min-h-[420px] flex-col overflow-hidden rounded-2xl shadow-[0_0_80px_rgba(56,189,248,0.15)]`}
           >
             <iframe
-              title="Infinitech Advertising Corporation location"
+              title="HRIS location"
               src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3861.6855119607444!2d121.01129607577312!3d14.559968178068823!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3397c9df6c047e17%3A0x12957e8fd785f26f!2sinfinitech%20advertising%20corporation!5e0!3m2!1sen!2sph!4v1742883768973!5m2!1sen!2sph"
               width="100%"
               height="100%"

@@ -39,7 +39,7 @@ const AboutHero = () => {
           <div className="px-0 md:px-4 flex justify-center">
             <div className="w-full bg-gray-50 overflow-hidden rounded-tr-[150px] rounded-bl-[150px] border-b-8 border-b-primary border-l-8 border-l-accent border-t-8 border-t-primary border-r-8 border-r-accent shadow-lg">
               <Image
-                alt="Infinitech Advertising Corporation logo"
+                alt="HRIS logo"
                 src="/infinitech-logo.png"
                 className="w-full h-auto object-contain"
                 radius="none"
@@ -62,10 +62,10 @@ const AboutHero = () => {
 
             <div className="space-y-5 [&>p]:text-lg [&>p]:leading-relaxed 2xl:[&>p]:text-xl">
               <p className="text-base md:text-lg">
-                At <strong>Infinitech Advertising Corporation</strong>, our
-                mission is to help businesses thrive by creating innovative
-                technologies and marketing strategies that drive growth,
-                streamline operations, and enhance customer experiences.
+                At <strong>HRIS</strong>, our mission is to help businesses
+                thrive by creating innovative technologies and marketing
+                strategies that drive growth, streamline operations, and enhance
+                customer experiences.
               </p>
 
               <p className="text-base md:text-lg">

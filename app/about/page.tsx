@@ -7,7 +7,7 @@ import Members from "@/components/user/about/members/members";
 export const metadata: Metadata = {
   title: "About Us",
   description:
-    "Learn about Infinitech Advertising Corporation, a web and mobile app development company in Makati, Philippines, and meet our team.",
+    "Learn about HRIS, a web and mobile app development company in Makati, Philippines, and meet our team.",
   alternates: { canonical: "/about" },
 };
 

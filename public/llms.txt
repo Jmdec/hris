@@ -1,10 +1,10 @@
-# Infinitech Advertising Corporation
+# HRIS
 
-> Infinitech Advertising Corporation is a digital and creative company based in Makati, Philippines. It specializes in web development and mobile app development, and also offers digital marketing, SEO, advertising, photography, videography, and branding services for businesses across Metro Manila and the Philippines.
+> HRIS is a digital and creative company based in Makati, Philippines. It specializes in web development and mobile app development, and also offers digital marketing, SEO, advertising, photography, videography, and branding services for businesses across Metro Manila and the Philippines.
 
 ## Company facts
 
-- Legal name: Infinitech Advertising Corporation
+- Legal name: HRIS
 - Location: Campos Rueda Building, 311 Urban Ave, Makati City, 1206 Metro Manila, Philippines
 - Founded: 2024
 - Website: https://infinitechphil.com

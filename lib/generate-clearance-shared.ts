@@ -67,7 +67,7 @@ export const LETTERHEADS: Record<string, Letterhead> = {
     ],
   },
   infinitech: {
-    companyName: "Infinitech Advertising Corporation",
+    companyName: "HRIS",
     logoFile: "letterheads/infinitech-advertising.png",
     footerLines: [
       "Unit 311 Campos Rueda Bldg., Urban Avenue, Brgy. Pio Del Pilar, Makati City, 1230",

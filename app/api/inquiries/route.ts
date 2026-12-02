@@ -1,77 +1,88 @@
-import { NextRequest, NextResponse } from 'next/server'
-import nodemailer from 'nodemailer'
+import { NextRequest, NextResponse } from "next/server";
+import nodemailer from "nodemailer";
 import { laravelServiceHeaders } from "@/lib/laravel-service-auth";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
 export async function GET(request: NextRequest) {
   try {
-    const searchParams = request.nextUrl.searchParams
-    const page = searchParams.get('page') || '1'
-    const status = searchParams.get('status') || ''
+    const searchParams = request.nextUrl.searchParams;
+    const page = searchParams.get("page") || "1";
+    const status = searchParams.get("status") || "";
 
     const queryParams = new URLSearchParams({
       page,
       ...(status && { status }),
-    })
+    });
 
-    console.log('🔍 Fetching inquiries from:', `${API_URL}/api/inquiries?${queryParams}`)
+    console.log(
+      "🔍 Fetching inquiries from:",
+      `${API_URL}/api/inquiries?${queryParams}`,
+    );
 
     const response = await fetch(`${API_URL}/api/inquiries?${queryParams}`, {
-      method: 'GET',
+      method: "GET",
       headers: {
         ...laravelServiceHeaders(),
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
+        "Content-Type": "application/json",
+        Accept: "application/json",
       },
-      cache: 'no-store',
-    })
+      cache: "no-store",
+    });
 
     if (!response.ok) {
-      console.error('❌ Laravel API error:', response.status, response.statusText)
-      const errorText = await response.text()
-      console.error('Error details:', errorText)
-      throw new Error(`Laravel API returned ${response.status}`)
+      console.error(
+        "❌ Laravel API error:",
+        response.status,
+        response.statusText,
+      );
+      const errorText = await response.text();
+      console.error("Error details:", errorText);
+      throw new Error(`Laravel API returned ${response.status}`);
     }
 
-    const data = await response.json()
-    console.log('✅ Inquiries fetched successfully:', data)
+    const data = await response.json();
+    console.log("✅ Inquiries fetched successfully:", data);
 
-    return NextResponse.json(data, { status: response.status })
+    return NextResponse.json(data, { status: response.status });
   } catch (error) {
-    console.error('💥 Error in GET /api/inquiries:', error)
+    console.error("💥 Error in GET /api/inquiries:", error);
     return NextResponse.json(
-      { success: false, message: 'Failed to fetch inquiries', error: String(error) },
-      { status: 500 }
-    )
+      {
+        success: false,
+        message: "Failed to fetch inquiries",
+        error: String(error),
+      },
+      { status: 500 },
+    );
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
-    const { name, email, phone, message } = body
+    const body = await request.json();
+    const { name, email, phone, message } = body;
 
-    console.log('📝 Creating new inquiry:', { name, email, phone })
+    console.log("📝 Creating new inquiry:", { name, email, phone });
 
     // 1. Save to Laravel database
     const dbResponse = await fetch(`${API_URL}/api/inquiries`, {
-      method: 'POST',
+      method: "POST",
       headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
+        "Content-Type": "application/json",
+        Accept: "application/json",
       },
       body: JSON.stringify({ name, email, phone, message }),
-    })
+    });
 
-    const dbData = await dbResponse.json()
+    const dbData = await dbResponse.json();
 
     if (!dbData.success) {
-      console.error('❌ Database save failed:', dbData)
-      return NextResponse.json(dbData, { status: dbResponse.status })
+      console.error("❌ Database save failed:", dbData);
+      return NextResponse.json(dbData, { status: dbResponse.status });
     }
 
-    console.log('✅ Inquiry saved to database')
+    console.log("✅ Inquiry saved to database");
 
     // 2. Send email via nodemailer
     try {
@@ -83,7 +94,7 @@ export async function POST(request: NextRequest) {
           user: process.env.SMTP_USERNAME,
           pass: process.env.SMTP_PASSWORD,
         },
-      })
+      });
 
       const htmlContent = `
         <div style="font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Ubuntu,sans-serif; line-height: 1.5; background-color:#f5f6fa; padding:20px;">
@@ -123,45 +134,53 @@ export async function POST(request: NextRequest) {
             </p>
           </div>
         </div>
-      `
+      `;
 
       await transporter.sendMail({
         from: `"${name}" <${process.env.SMTP_USERNAME}>`,
         to: process.env.SMTP_RECEIVER,
-        subject: '📩 New Inquiry - Infinitech Advertising Corporation',
+        subject: "📩 New Inquiry - HRIS",
         html: htmlContent,
         attachments: [
           {
-            filename: 'logo.png',
-            path: process.env.LOGO_PATH || './public/images/logo.png',
-            cid: 'logo',
+            filename: "logo.png",
+            path: process.env.LOGO_PATH || "./public/images/logo.png",
+            cid: "logo",
           },
         ],
-      })
+      });
 
-      console.log('✅ Email sent successfully!')
-
+      console.log("✅ Email sent successfully!");
     } catch (emailError) {
-      console.error('⚠️ Email failed but inquiry saved:', emailError)
+      console.error("⚠️ Email failed but inquiry saved:", emailError);
       // Still return success since inquiry was saved
-      return NextResponse.json({
-        success: true,
-        message: 'Inquiry saved successfully! (Email notification pending)',
-        data: dbData.data
-      }, { status: 201 })
+      return NextResponse.json(
+        {
+          success: true,
+          message: "Inquiry saved successfully! (Email notification pending)",
+          data: dbData.data,
+        },
+        { status: 201 },
+      );
     }
 
-    return NextResponse.json({
-      success: true,
-      message: 'Inquiry sent successfully!',
-      data: dbData.data
-    }, { status: 201 })
-
-  } catch (error) {
-    console.error('💥 Error in POST /api/inquiries:', error)
     return NextResponse.json(
-      { success: false, message: 'Failed to submit inquiry', error: String(error) },
-      { status: 500 }
-    )
+      {
+        success: true,
+        message: "Inquiry sent successfully!",
+        data: dbData.data,
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    console.error("💥 Error in POST /api/inquiries:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Failed to submit inquiry",
+        error: String(error),
+      },
+      { status: 500 },
+    );
   }
 }

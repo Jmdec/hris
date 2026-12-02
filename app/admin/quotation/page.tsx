@@ -31,7 +31,7 @@ import {
 
 /* ── Company (fixed letterhead) ── */
 const COMPANY = {
-  name: "INFINITECH ADVERTISING CORPORATION",
+  name: "HRIS",
   address: "Unit 311, Campos Rueda Building, Urban Avenue, Makati City",
   phone: "(02)7001-6157",
   website: "www.infinitechphil.com",
@@ -229,9 +229,9 @@ const blankForm = (quotationNo = ""): Form => ({
   discount: "",
   conditions: DEFAULT_CONDITIONS,
   paymentNote:
-    "For check payment, please make check payable to INFINITECH ADVERTISING CORPORATION. For bank deposit, kindly see below bank account details for reference. Once deposited, send us the deposit slip for payment reference.",
+    "For check payment, please make check payable to HRIS. For bank deposit, kindly see below bank account details for reference. Once deposited, send us the deposit slip for payment reference.",
   bankName: "Security Bank",
-  accountName: "INFINITECH ADVERTISING CORPORATION",
+  accountName: "HRIS",
   accountNo: "0000-074-264-683",
   footer: "Thank you for your business!",
   status: "Draft",

@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 /* -------------------------------------------------------------------- */
 
 export const SITE_URL = "https://infinitechphil.com";
-export const SITE_NAME = "Infinitech Advertising Corporation";
+export const SITE_NAME = "HRIS";
 export const ORG_ID = `${SITE_URL}/#organization`;
 export const WEBSITE_ID = `${SITE_URL}/#website`;
 export const DEFAULT_OG_IMAGE = "/og-image.jpg";
@@ -68,7 +68,7 @@ type PageMetaInput = {
   path: string;
   image?: string;
   type?: "website" | "article";
-  /** Skip the "| Infinitech Advertising Corporation" template (home page). */
+  /** Skip the "| HRIS" template (home page). */
   absoluteTitle?: boolean;
   noIndex?: boolean;
 };
@@ -279,12 +279,12 @@ export const articleSchema = (post: {
 
 export const FAQS = [
   {
-    question: "What services does Infinitech Advertising Corporation offer?",
+    question: "What services does HRIS offer?",
     answer:
-      "Infinitech Advertising Corporation specializes in web development and mobile app development, and also offers digital marketing, advertising, branding, photography, and videography services.",
+      "HRIS specializes in web development and mobile app development, and also offers digital marketing, advertising, branding, photography, and videography services.",
   },
   {
-    question: "Where is Infinitech Advertising Corporation located?",
+    question: "Where is HRIS located?",
     answer:
       "We are based in Makati City, Metro Manila, Philippines, at Unit 311, Campos Rueda Building, 101 Urban Ave.",
   },

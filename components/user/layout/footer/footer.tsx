@@ -20,12 +20,15 @@ const FooterLayout = () => {
           <FooterContent onOpenSupport={handleOpenSupport} />
           <Divider className="my-4 bg-gray-100" />
           <div className="flex flex-col md:flex-row justify-center items-center text-default-400">
-            <h1 className="text-white">© {new Date().getFullYear()} Infinitech Advertising Corporation</h1>
+            <h1 className="text-white">© {new Date().getFullYear()} HRIS</h1>
           </div>
         </div>
       </footer>
-      
-      <SupportModal open={supportModalOpen} onOpenChange={setSupportModalOpen} />
+
+      <SupportModal
+        open={supportModalOpen}
+        onOpenChange={setSupportModalOpen}
+      />
     </>
   );
 };

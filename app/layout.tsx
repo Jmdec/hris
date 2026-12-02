@@ -4,50 +4,28 @@ import "@/styles/globals.css";
 import Providers from "./providers";
 import ConditionalLayout from "@/components/conditional-layout";
 
-import FloatingWidgets from "@/components/FloatingWidgets";
-import JsonLd from "@/components/seo/json-ld";
 import { poppins } from "@/config/fonts";
-import { SITE_NAME, SITE_URL, siteGraph } from "@/lib/seo";
+import { SITE_URL } from "@/lib/seo";
 import { Toaster } from "react-hot-toast";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 
+const APP_NAME = "HRIS";
+const APP_TITLE = "HRIS | Human Resource Information System";
+const APP_DESCRIPTION =
+  "Human Resource Information System for attendance, timekeeping, leave, payroll, evaluations, and employee records.";
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
 
   title: {
-    default: `${SITE_NAME} | Web & Mobile App Development in Makati, Philippines`,
-    template: `%s | ${SITE_NAME}`,
+    default: APP_TITLE,
+    template: `%s | ${APP_NAME}`,
   },
 
-  description:
-    "Infinitech Advertising Corporation is a digital and creative company in Makati, Philippines specializing in web development, mobile app development, digital marketing, advertising, photography, videography, and branding solutions.",
-
-  // NOTE: no canonical here on purpose. A root canonical of "/" would be
-  // inherited by every page and tell Google they all duplicate the homepage.
-  // Each page sets its own via pageMetadata() from "@/lib/seo".
-  alternates: {
-    types: { "text/plain": "/llms.txt" },
-  },
-
-  authors: [{ name: SITE_NAME, url: SITE_URL }],
-  creator: SITE_NAME,
-  publisher: SITE_NAME,
-  applicationName: SITE_NAME,
-  category: "Web Development and Digital Services",
-  classification:
-    "Web Development, Mobile App Development and Digital Services",
-
-  keywords: [
-    "web development Philippines",
-    "mobile app development Philippines",
-    "web developer Makati",
-    "custom software development Philippines",
-    "digital marketing Philippines",
-    "branding Philippines",
-    "Infinitech Advertising Corporation",
-  ],
+  description: APP_DESCRIPTION,
+  applicationName: APP_NAME,
 
   formatDetection: {
     email: false,
@@ -57,47 +35,28 @@ export const metadata: Metadata = {
 
   appleWebApp: {
     capable: true,
-    title: SITE_NAME,
+    title: APP_NAME,
     statusBarStyle: "black-translucent",
   },
 
+  // Internal system: keep it out of search engines.
   robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-video-preview": -1,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-    },
+    index: false,
+    follow: false,
   },
 
   openGraph: {
     type: "website",
     locale: "en_PH",
-    url: SITE_URL,
-    siteName: SITE_NAME,
-    title: `${SITE_NAME} | Web & Mobile App Development in Makati, Philippines`,
-    description:
-      "Web and mobile app development company in Makati, Philippines, also offering digital marketing, advertising, photography, videography, and branding solutions.",
-    images: [
-      {
-        url: "/og-image.jpg",
-        width: 1200,
-        height: 630,
-        alt: `${SITE_NAME} - Web and Mobile App Development`,
-      },
-    ],
+    siteName: APP_NAME,
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
   },
 
   twitter: {
-    card: "summary_large_image",
-    title: `${SITE_NAME} | Web & Mobile App Development`,
-    description:
-      "Infinitech specializes in web development and mobile app development, with additional digital marketing, advertising, photography, videography, and branding services.",
-    images: ["/twitter-image.jpg"],
-    creator: "@infinitechcorp",
+    card: "summary",
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
   },
 
   icons: {
@@ -120,36 +79,21 @@ export const metadata: Metadata = {
   },
 
   manifest: "/manifest.json",
-
-  // Local / regional signals (rendered as <meta name="...">)
-  other: {
-    language: "English",
-    company: SITE_NAME,
-    "geo.region": "PH-NCR",
-    "geo.placename": "Makati City",
-    coverage: "Philippines, Metro Manila, Makati",
-  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#ff470a",
+  themeColor: "#312e81",
 };
 
 const RootLayout = ({ children }: { children: React.ReactNode }) => {
   return (
     <html lang="en-PH" suppressHydrationWarning>
       <body className={`${poppins.className} antialiased`}>
-        {/* Organization, WebSite and Service structured data (one @graph) */}
-        <JsonLd data={siteGraph()} />
-
         <Providers>
           <ConditionalLayout>{children}</ConditionalLayout>
-
-          {/* Floating Components */}
-          {/* <FloatingWidgets /> */}
 
           {/* Toast Notifications */}
           <Toaster position="top-center" reverseOrder={false} />

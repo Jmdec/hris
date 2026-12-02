@@ -262,7 +262,10 @@ function checkPhone(raw: string): PhoneCheck {
     allowLandline = false;
   }
 
-  if (PH_MOBILE.test(national) || (allowLandline && PH_LANDLINE.test(national))) {
+  if (
+    PH_MOBILE.test(national) ||
+    (allowLandline && PH_LANDLINE.test(national))
+  ) {
     return { valid: true, normalized: `+63${national}` };
   }
   return invalid(philippineHelp);
@@ -294,7 +297,11 @@ function validateApplicationStep(
       errors.fullName = "Enter your full name.";
     }
     requiredText("email", "Email address", 255);
-    if (form.email.trim() && !errors.email && !EMAIL_PATTERN.test(form.email.trim())) {
+    if (
+      form.email.trim() &&
+      !errors.email &&
+      !EMAIL_PATTERN.test(form.email.trim())
+    ) {
       errors.email = "Enter a valid email address.";
     }
     requiredText("phone", "Contact number", 50);
@@ -1066,11 +1073,7 @@ export default function CareersPage() {
 
             <div className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-4 text-sm text-slate-300">
               <span className="inline-flex items-center gap-2">
-                <MapPin
-                  size={16}
-                  className="text-accent"
-                  aria-hidden="true"
-                />
+                <MapPin size={16} className="text-accent" aria-hidden="true" />
                 Makati, Philippines
               </span>
 
@@ -1890,10 +1893,9 @@ export default function CareersPage() {
                           />
                           <span className="text-sm leading-6 text-slate-700">
                             I confirm that the information provided is accurate
-                            and authorize Infinitech Advertising Corporation to
-                            process my personal information for recruitment and
-                            employment-related purposes. I have read and agree
-                            to the{" "}
+                            and authorize HRIS to process my personal
+                            information for recruitment and employment-related
+                            purposes. I have read and agree to the{" "}
                             <Link
                               href="/privacy-policy"
                               target="_blank"

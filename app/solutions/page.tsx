@@ -7,7 +7,7 @@ import SolutionsTabs, {
 export const metadata: Metadata = {
   title: "Our Services",
   description:
-    "Website solutions, marketing research, and branding services from Infinitech Advertising Corporation in Makati, Philippines.",
+    "Website solutions, marketing research, and branding services from HRIS in Makati, Philippines.",
   alternates: { canonical: "/solutions" },
 };
 

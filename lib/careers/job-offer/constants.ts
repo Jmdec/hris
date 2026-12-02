@@ -9,7 +9,7 @@ export const LETTERHEADS = {
   main: {
     headerLines: [] as string[],
     footerLines: [
-      "INFINITECH Advertising Corporation - 311 Campos Rueda Building, Urban Avenue, Makati City",
+      "HRIS - 311 Campos Rueda Building, Urban Avenue, Makati City",
       "Tel no.: (02)7001-6157 | Mobile no.: (+63) 962-253-0149 | Email: infinitechcorp.ph@gmail.com",
     ],
   },
