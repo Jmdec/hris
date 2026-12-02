@@ -3,11 +3,11 @@ import { Suspense } from "react";
 import AdminShell from "./admin-shell";
 
 export const metadata: Metadata = {
-  title: "Infinitech Admin",
+  title: "HRIS Admin",
   manifest: "/admin.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "IA Admin",
+    title: "HRIS Admin",
     statusBarStyle: "default",
   },
 };
