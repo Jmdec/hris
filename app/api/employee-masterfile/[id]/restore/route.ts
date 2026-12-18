@@ -1,0 +1,10 @@
+// File: app/api/employee-masterfile/[id]/restore/route.ts
+import type { NextRequest } from "next/server";
+import { proxyToLaravel } from "@/lib/laravel-proxy";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+export async function POST(request: NextRequest, { params }: Ctx) {
+  const { id } = await params;
+  return proxyToLaravel(request, `employee-masterfile/${id}/restore`, "POST");
+}

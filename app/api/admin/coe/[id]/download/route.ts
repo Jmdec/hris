@@ -18,10 +18,8 @@ export async function GET(
   try {
     const { id } = await params;
 
-    // ?company=abic or ?company=infinitech — anything else (missing,
-    // mistyped) falls back to infinitech rather than erroring out.
-    const companyParam = request.nextUrl.searchParams.get("company");
-    const company: CompanyKey = companyParam === "abic" ? "abic" : "infinitech";
+    // Single letterhead (the municipality). No ?company= param anymore.
+    const company: CompanyKey = "municipality";
 
     // ?format=pdf or ?format=docx — anything else (missing, mistyped) falls
     // back to docx, so old links without a format param keep working exactly

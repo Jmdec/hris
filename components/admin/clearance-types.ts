@@ -236,14 +236,14 @@ export const emptyClearanceForm = (department = ""): ClearanceFormData => ({
   units: DEFAULT_SECTION_B.map((r) => newUnitRow(r.unit, r.items)),
   properties: sectionCRows(pickSectionCPreset(department)),
   // Same default as emptyCoeForm() in coe-types.ts.
-  company: "infinitech",
+  company: "municipality",
 });
 
 /** Turns a saved record's rows back into editable form state (gives each row an id). */
 export const formToData = (
   units: { unit: string; items: string }[],
   properties: { item: string }[],
-  company: CompanyKey = "infinitech",
+  company: CompanyKey = "municipality",
 ): ClearanceFormData => ({
   units: units.length
     ? units.map((u) => newUnitRow(u.unit, u.items))

@@ -111,6 +111,8 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    // Archive na ito: kailangang ipasa ang JSON body (reason) sa Laravel.
+    const rawBody = await request.text();
     const response = await fetch(
       `${laravelUrl}/api/employee-masterfile/${id}`,
       {
@@ -118,7 +120,9 @@ export async function DELETE(
         headers: {
           Accept: "application/json",
           Authorization: `Bearer ${serviceToken}`,
+          ...(rawBody ? { "Content-Type": "application/json" } : {}),
         },
+        body: rawBody || undefined,
       },
     );
     const data = await response.json();

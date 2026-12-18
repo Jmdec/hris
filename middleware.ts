@@ -206,46 +206,46 @@ const pageDirectories: Record<string, string> = {
   timekeeping: "timekeeping",
   "audit-logs": "system_audit_logs",
   blog: "blog",
-  contracts: "contracts",
   "employee-clearance-form": "clearance_form",
-  "graphic-design": "graphic_design",
   inquiries: "inquiries",
-  "juantap-survey": "juantap_survey",
   "leave-request": "leave_requests",
   "my-leave": "my_leave",
   "evaluation-monitoring": "evaluations",
-
   "leave-credits": "leave_credits",
   "my-overtime": "my_overtime",
   "my-evaluation": "my_evaluation",
-  "market-research": "market_research",
   masterfile: "employee_masterfile",
-  "paid-ads": "paid_ads",
-  "portal-demo": "portal_demo",
-  "seo-audits": "seo_audit",
-  "social-media-management": "social_media_management",
   "support-tickets": "support_tickets",
   survey: "survey",
-  "tiktok-shop-opening": "tiktok_shop",
-  "video-survey": "video_survey",
-  "website-audit": "website_audit",
-  "website-directory": "website_directory",
-  "client-assessment": "client_assessment",
-  "demo-requirements": "demo_requirements",
   "my-tasks": "my_tasks",
   "task-management": "task_management",
   payroll: "payroll",
   "office-supply": "office_supplies",
   "item-replacement": "item_replacement",
-  // Employee side of item replacement ("My Company Items").
   "my-company-items": "my_item_replacement",
   "employee-files": "employee_files",
   "13thmonth": "thirteenth_month_pay",
-  // NOTE: page uses "invoices" but the API map below uses "invoice".
-  // Only one of these can exist in admin_directories. Make them match.
-  invoice: "invoices",
-  quotation: "quotation",
-  duesCollection: "duesCollection",
+  offices: "offices",
+  "salary-schedule": "salary_schedule",
+  plantilla: "plantilla",
+  "leave-types": "leave_types",
+  "pay-components": "pay_components",
+  "service-record": "service_record",
+  "travel-orders": "travel_orders",
+  "my-travel-orders": "my_travel_orders",
+  "final-pay": "final_pay",
+  remittances: "remittances",
+  loans: "loans",
+  // New HR pages (mock data for now). Keys match NAV_DIRECTORY_BY_HREF.
+  "overtime-cto": "overtime_cto",
+  "step-increment": "step_increment",
+  // Recruitment reuses the existing "careers" permission.
+  recruitment: "careers",
+  "learning-development": "learning_development",
+  "disciplinary-cases": "disciplinary_cases",
+  retirement: "retirement",
+  reports: "reports",
+  "saln-monitoring": "saln_monitoring",
 };
 const adminApiDirectories: Record<string, string> = {
   analytics: "system_audit_logs",
@@ -256,10 +256,7 @@ const adminApiDirectories: Record<string, string> = {
   clearance: "clearance_form",
   "clearance-template": "clearance_form",
   coe: "clearance_form",
-  contracts: "contracts",
-  // Installment "Record" and commission "Release" actions on a contract.
-  "contract-installments": "contracts",
-  "contract-commissions": "contracts",
+
   "employee-clearance": "clearance_form",
   employees: "employee_masterfile",
   blog: "blog",
@@ -267,60 +264,39 @@ const adminApiDirectories: Record<string, string> = {
   "leave-types": "leave_requests",
   "evaluation-monitoring": "evaluations",
   "leave-credits": "leave_credits",
-  "portal-demos": "portal_demo",
+
   careers: "careers",
   "support-tickets": "support_tickets",
   surveys: "survey",
   trainees: "ojt_attendance",
-  websites: "website_directory",
+
   "my-tasks": "my_tasks",
   payroll: "payroll",
 
   "thirteenth-month": "thirteenth_month_pay",
   "office-supplies": "office_supplies",
   "employee-files": "employee_files",
-  invoices: "invoice",
-  quotations: "quotation",
-  "dues-collections": "duesCollection",
-  // "task-management" is handled separately in protectedApi (position-based).
-  // "roadmap" is handled separately in protectedApi (superadmin only).
-  // "calendar-events" is handled separately in protectedApi (superadmin only).
+
+  // New HR modules. Add the real API areas here when the Laravel endpoints
+  // exist (currently the pages use mock data and call no API).
+  "step-increments": "step_increment",
+  "learning-development": "learning_development",
+  "disciplinary-cases": "disciplinary_cases",
+  retirement: "retirement",
+  reports: "reports",
+  saln: "saln_monitoring",
 };
 
 const directApiDirectories: Record<string, string> = {
-  "client-assessment": "client_assessment",
   attendance: "ojt_attendance",
   "blog-posts": "blog",
-  contracts: "contracts",
   "employee-masterfile": "employee_masterfile",
-  "graphic-design-requests": "graphic_design",
   inquiries: "inquiries",
-  "juantap-surveys": "juantap_survey",
-  leads: "client_assessment",
-  "market-research-requests": "market_research",
-  "paid-ads-requests": "paid_ads",
-  "seo-audit": "seo_audit",
-  "seo-audits": "seo_audit",
-  "social-media-requests": "social_media_management",
   "support-tickets": "support_tickets",
-  "tiktok-shop-requests": "tiktok_shop",
   trainees: "ojt_attendance",
   surveys: "survey",
-  videosurvey: "video_survey",
-  "video-surveys": "video_survey",
-  videoSurvey: "video_survey",
-  "website-inquiries": "website_audit",
-  "website-inquiry": "website_audit",
-  "send-graphic-design-email": "graphic_design",
-  "send-inquiry-email": "website_audit",
-  "send-juantap-email": "juantap_survey",
-  "send-market-research-email": "market_research",
-  "send-social-media-email": "social_media_management",
   "send-survey-email": "survey",
-  "send-tiktok-shop-email": "tiktok_shop",
   "summary-send-email": "system_audit_logs",
-  demoRequirements: "demo_requirements",
-  "demo-requirements": "demo_requirements",
 };
 
 function protectedApi(
@@ -361,7 +337,23 @@ function protectedApi(
     if (area === "dashboard" && method === "GET") {
       return { action: "view", signedInOnly: true };
     }
-
+    if (
+      area === "offices" ||
+      area === "salary-schedule" ||
+      area === "plantilla"
+    ) {
+      const action = actionFor(method, path);
+      return {
+        directory:
+          area === "offices"
+            ? "offices"
+            : area === "salary-schedule"
+              ? "salary_schedule"
+              : "plantilla",
+        action,
+        alsoDirectory: action === "view" ? "employee_masterfile" : undefined,
+      };
+    }
     // task-management is position-based (manager/supervisor + department),
     // not a directory permission. Next only checks that the user is a
     // signed-in admin; Laravel's TaskManagementController enforces the
@@ -414,6 +406,12 @@ function protectedApi(
         action: isCreate ? "create" : isEdit ? "edit" : actionFor(method, path),
       };
     }
+    // Approvals inbox API (/api/admin/approvals): any signed-in admin.
+    // Laravel must scope the rows to the approver's own department and the
+    // request types they are allowed to approve.
+    if (area === "approvals") {
+      return { action: actionFor(method, path), signedInOnly: true };
+    }
     // Leave API: HR (leave_requests) or an employee with "My Leave".
     // Employees can only view/create, and Laravel limits them to their own leave.
     if (area === "leave-requests") {
@@ -423,6 +421,25 @@ function protectedApi(
         action,
         alsoDirectory:
           action === "view" || action === "create" ? "my_leave" : undefined,
+      };
+    }
+    if (area === "travel-orders") {
+      const isAction = method === "POST" && parts.length >= 5;
+      const action = isAction ? "edit" : actionFor(method, path);
+      return {
+        directory: "travel_orders",
+        action,
+        alsoDirectory:
+          action === "view" || action === "create"
+            ? "my_travel_orders"
+            : undefined,
+      };
+    }
+    // Employee side. Laravel scopes everything to the logged-in employee.
+    if (area === "my-travel-orders") {
+      return {
+        directory: "my_travel_orders",
+        action: method === "GET" ? "view" : "create",
       };
     }
     if (area === "coe-requests") {
@@ -473,8 +490,11 @@ function protectedApi(
         action: method === "GET" ? "view" : "create",
       };
     }
+    // Overtime / CTO API. HR/timekeeping sees all; an employee with
+    // "My Overtime" is limited to their own rows by Laravel.
     if (area === "overtime-requests") {
-      const action = actionFor(method, path);
+      const isAction = method === "POST" && parts.length >= 5;
+      const action = isAction ? "edit" : actionFor(method, path);
       return {
         directory: "timekeeping",
         action,
@@ -519,24 +539,17 @@ function protectedApi(
   }
 
   if (
-    (parts[1] === "portal-demos" || parts[1] === "testimonials") &&
-    (method === "GET" || (parts[1] === "testimonials" && method === "POST"))
-  ) {
-    return null;
-  }
-  if (
-    (parts[1] === "contact" ||
-      parts[1] === "chat" ||
-      parts[1] === "quotation") &&
+    (parts[1] === "contact" || parts[1] === "chat") &&
     method === "POST" &&
     parts.length === 2
   ) {
     return null;
   }
-  if (parts[1] === "video-proxy" && method === "GET") return null;
 
   if (parts[1] === "employee-masterfile") {
-    const action = actionFor(method, path);
+    // POST /:id/restore dapat tugma sa Laravel route (delete permission), hindi "create".
+    const isRestore = method === "POST" && parts[3] === "restore";
+    const action = isRestore ? "delete" : actionFor(method, path);
     return {
       directory: "employee_masterfile",
       action,
@@ -549,26 +562,7 @@ function protectedApi(
   const publicSubmission =
     method === "POST" &&
     parts.length === 2 &&
-    [
-      "client-assessment",
-      "graphic-design-requests",
-      "inquiries",
-      "juantap-surveys",
-      "leads",
-      "market-research-requests",
-      "paid-ads-requests",
-      "seo-audit",
-      "seo-audits",
-      "social-media-requests",
-      "surveys",
-      "tiktok-shop-requests",
-      "video-surveys",
-      "demoRequirements",
-      "demo-requirements",
-      "website-inquiries",
-      "website-inquiry",
-      "support-tickets",
-    ].includes(parts[1]);
+    ["inquiries", "surveys", "support-tickets"].includes(parts[1]);
   if (publicSubmission) return null;
 
   return { directory, action: actionFor(method, path) };
@@ -579,7 +573,7 @@ function actionFor(method: string, path: string): string {
     return "export";
   if (
     method === "POST" &&
-    /(?:\/reply(?:\/|$)|\/send-(?:[^/]+-)?email(?:\/|$)|\/summary-send-email(?:\/|$)|\/applications\/[^/]+\/(?:job-offer(?:-sent)?|interview-invitation|reject)(?:\/|$)|\/office-supplies\/items\/[^/]+\/movements(?:\/|$)|\/dues-collections\/entries\/[^/]+\/settle(?:\/|$))/i.test(
+    /(?:\/reply(?:\/|$)|\/send-(?:[^/]+-)?email(?:\/|$)|\/summary-send-email(?:\/|$)|\/applications\/[^/]+\/(?:job-offer(?:-sent)?|interview-invitation|reject)(?:\/|$)|\/office-supplies\/items\/[^/]+\/movements(?:\/|$))/i.test(
       path,
     )
   ) {
@@ -608,6 +602,12 @@ function protectedPage(path: string): AccessPolicy | null {
     area === "my-clearance" ||
     area === "my-profile"
   ) {
+    return { action: "view", signedInOnly: true };
+  }
+  // Approvals inbox (Leave, OT/CTO, Travel Order, COE). Department heads
+  // may not hold "leave_requests" edit, so any signed-in admin loads the
+  // page. The data API (/api/admin/approvals) must scope what they see.
+  if (area === "for-approval") {
     return { action: "view", signedInOnly: true };
   }
   // /admin/<role>/dashboard (hr, accounting, admin, superadmin).
@@ -644,7 +644,7 @@ function protectedPage(path: string): AccessPolicy | null {
       action: "view",
     };
   }
-  if (area === "leave-request" || area === "for-approval") {
+  if (area === "leave-request") {
     return { directory: "leave_requests", action: "edit" };
   }
   // Attendance Monitoring (tabs: Tardiness + Leave Monitoring).

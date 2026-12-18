@@ -3,8 +3,6 @@
 import { usePathname } from "next/navigation";
 import NavBar from "@/components/user/layout/navbar";
 import Footer from "@/components/user/layout/footer/footer";
-import Chatbot from "@/components/Chatbot";
-import FloatingSocialMedia from "@/components/FloatingSocialMedia";
 
 export default function ConditionalLayout({
   children,
@@ -25,8 +23,7 @@ export default function ConditionalLayout({
   return (
     <div className="flex flex-col min-h-screen">
       <NavBar />
-      <Chatbot />
-      <FloatingSocialMedia />
+
       <main>{children}</main>
       <Footer />
     </div>

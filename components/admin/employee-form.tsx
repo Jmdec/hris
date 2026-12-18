@@ -1,4 +1,3 @@
-// File: components/admin/employee-form.tsx
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -23,17 +22,39 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  OfficeSelectField,
+  PlantillaPaySection,
+  PayrollDetailsSection,
+} from "./employee-assignment-fields";
+import {
   EMPLOYEE_ALLOWANCE_TYPES,
   EMPLOYEE_STATUSES,
+  EMPLOYMENT_TYPES,
+  EXPIRING_EMPLOYMENT_TYPES,
+  getDepartmentCode,
+  LGU_DEPARTMENTS,
+  NON_GSIS_EMPLOYMENT_TYPES,
+  SALN_STATUSES,
   type EmployeeFormData,
   type PositionHistoryEntry,
 } from "./employee-types";
+import { AllowancesAndLoansSection } from "./employee-pay-items";
 import { Button } from "@/components/ui/button";
 import {
   EmployeeImageViewer,
   EmployeePrivateImage,
   type EmployeeFileType,
 } from "./employee-media";
+import {
+  PdsPersonalExtras,
+  PdsSpouseChildren,
+  PdsEducation,
+  PdsEligibility,
+  PdsWork,
+  PdsVoluntaryAndTraining,
+  PdsOtherInfo,
+} from "./pds-sections";
+import { mergePds, type PdsData } from "./pds-types";
 
 const MAX_EMPLOYEE_IMAGE_SIZE =
   (Number(process.env.NEXT_PUBLIC_EMPLOYEE_IMAGE_MAX_KB) || 5120) * 1024;
@@ -46,6 +67,11 @@ interface Props {
     value: string | boolean | PositionHistoryEntry[],
   ) => void;
   showPositionChangeSection?: boolean;
+
+  /** PDS (CS Form 212) data: repeating sections, spouse/children, Q34-40, etc. */
+  pds?: PdsData;
+  onPdsChange: (patch: Partial<PdsData>) => void;
+
   /** Toggling / amount-typing for one allowance type at a time. */
   onAllowanceChange: (
     key: string,
@@ -67,19 +93,21 @@ interface Props {
   onRestoreSignature: () => void;
 }
 
-// Which fields live under which tab — used to render each tab and to flag a
-// tab red if one of its fields failed validation.
+// Which fields live under which tab — used to flag a tab red if one of its
+// fields failed validation. Tabs not listed here (PDS tabs) never error.
 const SECTION_FIELDS: Record<string, (keyof EmployeeFormData)[]> = {
   employee: [
     "id_number",
     "department",
+    "employment_type",
     "position",
     "date_hired",
-    "is_regular",
-    "regularization_date",
+    "original_appointment_date",
+    "latest_appointment_date",
+    "appointment_expiry_date",
     "status",
     "salary",
-    "de_minimis", // NEW
+    "de_minimis",
     "last_name",
     "first_name",
     "nickname",
@@ -90,8 +118,19 @@ const SECTION_FIELDS: Record<string, (keyof EmployeeFormData)[]> = {
     "civil_status",
     "gender",
   ],
+  payroll: [
+    "payroll_group",
+    "work_schedule",
+    "biometric_id",
+    "bank_name",
+    "bank_account_number",
+  ],
   allowances: [],
   government: [
+    "gsis_bp_number",
+    "csc_eligibility",
+    "saln_status",
+    "saln_year",
     "sss_number",
     "philhealth_number",
     "pagibig_number",
@@ -124,7 +163,37 @@ const SECTION_FIELDS: Record<string, (keyof EmployeeFormData)[]> = {
   ],
 };
 
-// ─── building blocks: plain vertical label-above-input, no more squeezed grid ──
+// Sidebar navigation: grouped so the PDS (CS Form 212) sections and the
+// agency-side records are clearly separate.
+const TAB_GROUPS: { title: string; tabs: [string, string][] }[] = [
+  {
+    title: "Personal Data Sheet",
+    tabs: [
+      ["employee", "I. Personal"],
+      ["family", "II. Family"],
+      ["education", "III. Education"],
+      ["eligibility", "IV. Eligibility"],
+      ["work", "V. Work Experience"],
+      ["learning", "VI–VII. Voluntary / L&D"],
+      ["other", "VIII. Other Info"],
+      ["payroll", "Payroll Details"],
+    ],
+  },
+  {
+    title: "Agency Records",
+    tabs: [
+      ["government", "Gov IDs"],
+      ["contact", "Contact"],
+      ["allowances", "Allowances"],
+    ],
+  },
+];
+
+// ─── building blocks ──
+
+const SELECT_CONTENT_CLASS =
+  "z-[999] w-[--radix-select-trigger-width] !bg-slate-900 !border-slate-700 !opacity-100 !text-white shadow-xl";
+const SELECT_ITEM_CLASS = "!text-white focus:!bg-slate-700 focus:!text-white";
 
 function Field({
   label,
@@ -147,13 +216,13 @@ function Field({
   type?: string;
   min?: number;
   step?: string;
-  placeholder?: string; // NEW
+  placeholder?: string;
 }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-300">
+      <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
         {label}
-        {required && <span className="text-red-500 ml-0.5">*</span>}
+        {required && <span className="ml-0.5 text-red-500">*</span>}
       </Label>
       <Input
         type={type}
@@ -187,9 +256,9 @@ function SelectField({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-300">
+      <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
         {label}
-        {required && <span className="text-red-500 ml-0.5">*</span>}
+        {required && <span className="ml-0.5 text-red-500">*</span>}
       </Label>
       <Select
         value={(data[field] as string) ?? ""}
@@ -198,25 +267,14 @@ function SelectField({
         <SelectTrigger className={invalid ? "border-red-400" : ""}>
           <SelectValue placeholder="Select..." />
         </SelectTrigger>
-        {/*
-          The `!` prefix forces these classes to win over whatever
-          select.tsx sets, via Tailwind's !important. Solid navy background
-          + white text guarantees the panel is fully opaque and readable
-          no matter what's rendered behind it, and it's visually distinct
-          from the white page so it's obvious it's a dropdown, not a
-          rendering glitch.
-        */}
+        {/* `!` prefix forces these classes to win over select.tsx defaults */}
         <SelectContent
           position="popper"
           sideOffset={4}
-          className="z-[999] w-[--radix-select-trigger-width] !bg-slate-900 !border-slate-700 !opacity-100 !text-white shadow-xl"
+          className={SELECT_CONTENT_CLASS}
         >
           {options.map((o) => (
-            <SelectItem
-              key={o}
-              value={o}
-              className="!text-white focus:!bg-slate-700 focus:!text-white"
-            >
+            <SelectItem key={o} value={o} className={SELECT_ITEM_CLASS}>
               {o}
             </SelectItem>
           ))}
@@ -226,9 +284,8 @@ function SelectField({
   );
 }
 
-// Nickname choices come from the employee's FIRST NAME only (no middle/last).
+// Nickname choices come from the employee's FIRST NAME only.
 // "Maria Krissa" -> ["Maria", "Krissa"], "John" -> ["John"]
-// Nothing is auto-generated: the admin picks one from the dropdown.
 const getNicknameOptions = (firstName?: string | null): string[] =>
   Array.from(
     new Set(
@@ -257,7 +314,7 @@ function NicknameField({
 
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-300">
+      <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
         Nickname
       </Label>
       <Select
@@ -275,14 +332,10 @@ function NicknameField({
         <SelectContent
           position="popper"
           sideOffset={4}
-          className="z-[999] w-[--radix-select-trigger-width] !bg-slate-900 !border-slate-700 !opacity-100 !text-white shadow-xl"
+          className={SELECT_CONTENT_CLASS}
         >
           {options.map((name) => (
-            <SelectItem
-              key={name}
-              value={name}
-              className="!text-white focus:!bg-slate-700 focus:!text-white"
-            >
+            <SelectItem key={name} value={name} className={SELECT_ITEM_CLASS}>
               {name}
             </SelectItem>
           ))}
@@ -294,18 +347,52 @@ function NicknameField({
 
 function SubHeading({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-xs font-bold uppercase tracking-wide text-purple-600 pt-1">
+    <p className="text-sm font-bold tracking-tight text-slate-800 dark:text-slate-100">
       {children}
     </p>
   );
 }
 
-function Row({ children }: { children: React.ReactNode }) {
+/** A titled card. Every group of related fields lives in one of these. */
+function Section({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{children}</div>
+    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900/40">
+      <div className="space-y-0.5 border-b border-slate-100 pb-3 dark:border-slate-800">
+        <SubHeading>{title}</SubHeading>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      {children}
+    </section>
   );
 }
-function RegularEmployeeField({
+
+function Row({
+  children,
+  cols = 3,
+}: {
+  children: React.ReactNode;
+  cols?: 2 | 3 | 4;
+}) {
+  const map = {
+    2: "sm:grid-cols-2",
+    3: "sm:grid-cols-2 lg:grid-cols-3",
+    4: "sm:grid-cols-2 lg:grid-cols-4",
+  } as const;
+
+  return (
+    <div className={`grid grid-cols-1 gap-4 ${map[cols]}`}>{children}</div>
+  );
+}
+
+function DepartmentSelectField({
   data,
   onChange,
   invalid,
@@ -314,50 +401,114 @@ function RegularEmployeeField({
   onChange: Props["onChange"];
   invalid?: boolean;
 }) {
-  return (
-    <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700 space-y-3">
-      <div className="flex items-start gap-2">
-        <Checkbox
-          id="is_regular"
-          checked={data.is_regular}
-          onCheckedChange={(v) => {
-            const checked = !!v;
-            onChange("is_regular", checked);
-            // toggled off -> clear the date
-            if (
-              !checked &&
-              data.regularization_date &&
-              data.regularization_date <= new Date().toLocaleDateString("en-CA")
-            ) {
-              onChange("regularization_date", "");
-            }
-          }}
-        />
-        <div>
-          <Label htmlFor="is_regular" className="font-medium">
-            Regular Employee
-          </Label>
-          <p className="text-xs text-muted-foreground">
-            Check this once the employee has been regularized.
-          </p>
-        </div>
-      </div>
+  const current = String(data.department ?? "");
+  // Old department text that isn't in the list: still show it so it isn't lost.
+  const isLegacy =
+    current !== "" && !LGU_DEPARTMENTS.some((d) => d.name === current);
 
-      <Field
-        label={data.is_regular ? "Date Regularized" : "Regularization Date"}
-        field="regularization_date"
-        data={data}
-        onChange={onChange}
-        required={data.is_regular}
-        invalid={invalid}
-        type="date"
-      />
-      <p className="text-xs text-muted-foreground">
-        Employee is marked Regular automatically on this date.
-      </p>
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+        Department<span className="ml-0.5 text-red-500">*</span>
+      </Label>
+      <Select value={current} onValueChange={(v) => onChange("department", v)}>
+        <SelectTrigger
+          className={`${invalid ? "border-red-400" : ""} [&>span]:truncate`}
+          title={current}
+        >
+          {/* Code lang ang ipinapakita sa trigger para hindi putol */}
+          <SelectValue placeholder="Select department...">
+            {current ? (
+              <span className="font-semibold">
+                {isLegacy ? current : getDepartmentCode(current)}
+              </span>
+            ) : undefined}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent
+          position="popper"
+          side="bottom"
+          sideOffset={4}
+          align="start"
+          avoidCollisions={false}
+          className="z-[999] max-h-56 !w-[360px] max-w-[calc(100vw-4rem)] !bg-slate-900 !border-slate-700 !opacity-100 !text-white shadow-xl"
+        >
+          {isLegacy && (
+            <SelectItem value={current} className={SELECT_ITEM_CLASS}>
+              {current} (old value)
+            </SelectItem>
+          )}
+          {LGU_DEPARTMENTS.map((d) => (
+            <SelectItem
+              key={d.code}
+              value={d.name}
+              className={SELECT_ITEM_CLASS}
+            >
+              <span className="flex w-full items-baseline gap-3">
+                <span className="w-14 shrink-0 text-xs font-bold tracking-wide text-sky-300">
+                  {d.code}
+                </span>
+                <span
+                  className="min-w-0 flex-1 truncate text-sm text-slate-100"
+                  title={d.name}
+                >
+                  {d.name}
+                </span>
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
+
+function AppointmentSection({
+  data,
+  onChange,
+  invalidExpiry,
+}: {
+  data: EmployeeFormData;
+  onChange: Props["onChange"];
+  invalidExpiry?: boolean;
+}) {
+  const needsExpiry = EXPIRING_EMPLOYMENT_TYPES.includes(
+    String(data.employment_type ?? ""),
+  );
+
+  return (
+    <Section title="Appointment">
+      <Row>
+        <Field
+          label="Original Appointment"
+          field="original_appointment_date"
+          data={data}
+          onChange={onChange}
+          type="date"
+        />
+        <Field
+          label="Latest Appointment"
+          field="latest_appointment_date"
+          data={data}
+          onChange={onChange}
+          type="date"
+        />
+        {needsExpiry && (
+          <Field
+            label="Appointment / Contract Expiry"
+            field="appointment_expiry_date"
+            data={data}
+            onChange={onChange}
+            required
+            invalid={invalidExpiry}
+            type="date"
+          />
+        )}
+      </Row>
+    </Section>
+  );
+}
+
 function PositionChangeSection({
   data,
   onChange,
@@ -372,106 +523,100 @@ function PositionChangeSection({
   );
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/50">
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <div className="flex flex-col gap-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-purple-600">
-            Position Change
-          </p>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={action === "Promote" ? "default" : "outline"}
-              onClick={() => onChange("position_action", "Promote")}
-            >
-              Promote
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={action === "Demote" ? "default" : "outline"}
-              onClick={() => onChange("position_action", "Demote")}
-            >
-              Demote
-            </Button>
-          </div>
-        </div>
-        <div>
+    <Section title="Position Change">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-2">
           <Button
             type="button"
             size="sm"
-            variant="outline"
-            onClick={() => setHistoryOpen(true)}
+            variant={action === "Promote" ? "default" : "outline"}
+            onClick={() => onChange("position_action", "Promote")}
           >
-            Position History
-            <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
-              {positionHistory.length}
-            </span>
+            Promote
           </Button>
-
-          <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
-            <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
-              <DialogHeader>
-                <DialogTitle>Position History Log</DialogTitle>
-                <DialogDescription>
-                  Previous promotions and demotions for this employee.
-                </DialogDescription>
-              </DialogHeader>
-              {positionHistory.length ? (
-                <div className="space-y-3">
-                  {positionHistory.map((entry, index) => (
-                    <div
-                      key={`${entry.action}-${entry.new_position}-${entry.effective_date}-${index}`}
-                      className="flex items-center justify-between gap-4 rounded-md border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-950"
-                    >
-                      <div className="min-w-0">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
-                            entry.action === "Promote"
-                              ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300"
-                              : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
-                          }`}
-                        >
-                          {entry.action}
-                        </span>
-                        <p className="mt-1 break-words font-medium text-slate-800 dark:text-slate-100">
-                          {entry.old_position || "Unknown position"}
-                          <span
-                            className="mx-2 text-slate-400"
-                            aria-hidden="true"
-                          >
-                            →
-                          </span>
-                          {entry.new_position}
-                        </p>
-                      </div>
-                      <time
-                        dateTime={entry.effective_date}
-                        className="shrink-0 text-sm text-slate-500 dark:text-slate-400"
-                      >
-                        {new Date(
-                          `${entry.effective_date}T00:00:00`,
-                        ).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}
-                      </time>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="rounded-md border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                  No position history has been recorded yet.
-                </p>
-              )}
-            </DialogContent>
-          </Dialog>
+          <Button
+            type="button"
+            size="sm"
+            variant={action === "Demote" ? "default" : "outline"}
+            onClick={() => onChange("position_action", "Demote")}
+          >
+            Demote
+          </Button>
         </div>
+
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => setHistoryOpen(true)}
+        >
+          Position History
+          <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
+            {positionHistory.length}
+          </span>
+        </Button>
+
+        <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+          <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+            <DialogHeader>
+              <DialogTitle>Position History Log</DialogTitle>
+              <DialogDescription>
+                Previous promotions and demotions for this employee.
+              </DialogDescription>
+            </DialogHeader>
+            {positionHistory.length ? (
+              <div className="space-y-3">
+                {positionHistory.map((entry, index) => (
+                  <div
+                    key={`${entry.action}-${entry.new_position}-${entry.effective_date}-${index}`}
+                    className="flex items-center justify-between gap-4 rounded-md border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-950"
+                  >
+                    <div className="min-w-0">
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
+                          entry.action === "Promote"
+                            ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300"
+                            : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
+                        }`}
+                      >
+                        {entry.action}
+                      </span>
+                      <p className="mt-1 break-words font-medium text-slate-800 dark:text-slate-100">
+                        {entry.old_position || "Unknown position"}
+                        <span
+                          className="mx-2 text-slate-400"
+                          aria-hidden="true"
+                        >
+                          →
+                        </span>
+                        {entry.new_position}
+                      </p>
+                    </div>
+                    <time
+                      dateTime={entry.effective_date}
+                      className="shrink-0 text-sm text-slate-500 dark:text-slate-400"
+                    >
+                      {new Date(
+                        `${entry.effective_date}T00:00:00`,
+                      ).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </time>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-md border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                No position history has been recorded yet.
+              </p>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
 
-      <Row>
+      <Row cols={2}>
         <Field
           label="New Position"
           field="new_position"
@@ -486,7 +631,7 @@ function PositionChangeSection({
           type="date"
         />
       </Row>
-    </div>
+    </Section>
   );
 }
 
@@ -569,16 +714,16 @@ function EmployeeUploadField({
     <div className="space-y-2">
       <Label
         htmlFor={inputId}
-        className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-300"
+        className="text-xs font-semibold text-slate-600 dark:text-slate-300"
       >
         {label}
       </Label>
-      <div className="flex flex-col gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700 sm:flex-row sm:items-center">
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-slate-200 p-3 text-center dark:border-slate-700">
         <div
-          className={`relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden ${
+          className={`relative flex shrink-0 items-center justify-center overflow-hidden ${
             isProfileImage
-              ? "rounded-full bg-blue-100 text-xl font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-              : "rounded-md border border-dashed border-slate-300 bg-slate-50 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"
+              ? "h-24 w-24 rounded-full bg-blue-100 text-2xl font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+              : "h-20 w-full rounded-md border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"
           }`}
         >
           {file && previewUrl ? (
@@ -623,7 +768,7 @@ function EmployeeUploadField({
           )}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
           <input
             ref={fileInputRef}
             id={inputId}
@@ -638,6 +783,7 @@ function EmployeeUploadField({
           />
           <Button
             type="button"
+            size="sm"
             variant="outline"
             aria-label={`Upload or replace ${label.toLowerCase()}`}
             disabled={uploading}
@@ -646,12 +792,6 @@ function EmployeeUploadField({
             <Upload className="mr-2 h-4 w-4" />
             {file || hasCurrentFile ? "Replace" : "Upload"}
           </Button>
-
-          {file && (
-            <span className="max-w-full truncate text-xs text-slate-500 dark:text-slate-400">
-              {file.name}
-            </span>
-          )}
 
           {removed ? (
             <Button
@@ -679,35 +819,49 @@ function EmployeeUploadField({
               </Button>
             )
           )}
-
-          {uploading && file && (
-            <span
-              className="inline-flex items-center gap-1 text-xs text-blue-600"
-              role="status"
-            >
-              <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-              Uploading...
-            </span>
-          )}
         </div>
+
+        {file && (
+          <span className="max-w-full truncate text-xs text-slate-500 dark:text-slate-400">
+            {file.name}
+          </span>
+        )}
+
+        {uploading && file && (
+          <span
+            className="inline-flex items-center gap-1 text-xs text-blue-600"
+            role="status"
+          >
+            <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+            Uploading...
+          </span>
+        )}
       </div>
       <p className="text-xs text-muted-foreground">
         {isProfileImage
-          ? `JPG, PNG, or WEBP. Maximum size ${MAX_EMPLOYEE_IMAGE_SIZE_MB} MB.`
-          : `PNG or JPG/JPEG. Maximum size ${MAX_EMPLOYEE_IMAGE_SIZE_MB} MB.`}
+          ? `JPG, PNG, or WEBP. Max ${MAX_EMPLOYEE_IMAGE_SIZE_MB} MB.`
+          : `PNG or JPG. Max ${MAX_EMPLOYEE_IMAGE_SIZE_MB} MB.`}
       </p>
     </div>
   );
 }
 
 /**
- * Employee Masterfile form, split into tabs so each section (Employee Info,
- * Allowances, Government IDs, Family Info, Contact Info) is viewed on its own
- * instead of everything crammed into one wide two-column grid.
+ * Employee Masterfile form, landscape layout: a vertical sidebar of sections
+ * on the left, and a scrollable card-based content area on the right.
+ * Sections follow the Personal Data Sheet (CS Form 212): I Personal,
+ * II Family, III Education, IV Eligibility, V Work Experience,
+ * VI–VII Voluntary Work / L&D, VIII Other Information. Agency-side data
+ * (Gov IDs, Contact, Allowances) has its own group.
+ *
+ * NOTE: this component fills the height of its parent, so the parent
+ * (the dialog body) must have a fixed height and `min-h-0 flex-1`.
  */
 export function EmployeeForm({
   data,
   onChange,
+  pds: pdsProp,
+  onPdsChange,
   onAllowanceChange,
   errors = {},
   showPositionChangeSection = false,
@@ -724,506 +878,554 @@ export function EmployeeForm({
   onRestoreProfileImage,
   onRestoreSignature,
 }: Props & { showPositionChangeSection?: boolean }) {
+  // Always a complete object, even if the parent forgot to pass `pds`.
+  const pds = mergePds(pdsProp ?? (data as any).pds);
   const invalid = (f: keyof EmployeeFormData) => !!errors[f];
   const sectionHasError = (section: string) =>
-    SECTION_FIELDS[section].some((f) => errors[f]);
+    (SECTION_FIELDS[section] ?? []).some((f) => errors[f]);
+
+  const isGsis = !NON_GSIS_EMPLOYMENT_TYPES.includes(
+    String(data.employment_type ?? ""),
+  );
 
   return (
-    <Tabs defaultValue="employee" className="w-full">
-      {/*
-        `flex flex-wrap` instead of the fixed-height `grid grid-cols-5`:
-        shadcn's default TabsList is h-10, so once "Government IDs" (the
-        longest label) got squeezed into a narrow grid column and wrapped
-        onto two lines, the list's height stayed fixed at h-10 and the
-        wrapped second line spilled out over the content below it. Letting
-        the list wrap onto its own second row (and grow to fit it) while
-        keeping each label itself on one line fixes it on both mobile and
-        desktop.
-      */}
-      <TabsList className="flex h-auto w-full flex-wrap items-center justify-start gap-1 p-1">
-        <TabsTrigger
-          value="employee"
-          className={`flex-1 whitespace-nowrap text-xs sm:text-sm ${
-            sectionHasError("employee") ? "text-red-500" : ""
-          }`}
-        >
-          Employee Info
-        </TabsTrigger>
-        <TabsTrigger
-          value="allowances"
-          className="flex-1 whitespace-nowrap text-xs sm:text-sm"
-        >
-          Allowances
-        </TabsTrigger>
-        <TabsTrigger
-          value="government"
-          className={`flex-1 whitespace-nowrap text-xs sm:text-sm ${
-            sectionHasError("government") ? "text-red-500" : ""
-          }`}
-        >
-          Government IDs
-        </TabsTrigger>
-        <TabsTrigger
-          value="family"
-          className={`flex-1 whitespace-nowrap text-xs sm:text-sm ${
-            sectionHasError("family") ? "text-red-500" : ""
-          }`}
-        >
-          Family Info
-        </TabsTrigger>
-        <TabsTrigger
-          value="contact"
-          className={`flex-1 whitespace-nowrap text-xs sm:text-sm ${
-            sectionHasError("contact") ? "text-red-500" : ""
-          }`}
-        >
-          Contact Info
-        </TabsTrigger>
+    <Tabs
+      defaultValue="employee"
+      orientation="vertical"
+      className="flex h-full w-full"
+    >
+      {/* ── Left sidebar ── */}
+      <TabsList className="flex h-full w-56 shrink-0 flex-col items-stretch justify-start gap-0 overflow-y-auto rounded-none border-r border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900 lg:w-64">
+        {TAB_GROUPS.map((group) => (
+          <div key={group.title} className="mb-4 space-y-0.5">
+            <p className="px-3 pb-1.5 pt-1 text-xs font-semibold text-slate-400">
+              {group.title}
+            </p>
+            {group.tabs.map(([value, label]) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                className={`w-full justify-start whitespace-normal rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-600 data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-sm ${
+                  sectionHasError(value) ? "!text-red-500" : ""
+                }`}
+              >
+                <span className="flex-1">{label}</span>
+                {sectionHasError(value) && (
+                  <span className="ml-2 h-2 w-2 shrink-0 rounded-full bg-red-500" />
+                )}
+              </TabsTrigger>
+            ))}
+          </div>
+        ))}
       </TabsList>
 
-      {/* ── Employee + Personal Information ── */}
-      <TabsContent value="employee" className="space-y-4 pt-4">
-        <div className="grid grid-cols-1 gap-4">
-          <EmployeeUploadField
-            label="Profile Image (Optional)"
-            fileType="profile-image"
-            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-            employeeId={employeeId}
-            storagePath={data.profile_image_path}
-            firstName={data.first_name}
-            file={profileImageFile}
-            removed={profileImageRemoved}
-            uploading={uploadingFiles}
-            onFileChange={onProfileImageChange}
-            onRemove={onRemoveProfileImage}
-            onRestore={onRestoreProfileImage}
-          />
-          <EmployeeUploadField
-            label="Employee Signature (Optional)"
-            fileType="signature"
-            accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-            employeeId={employeeId}
-            storagePath={data.signature_path}
-            firstName={data.first_name}
-            file={signatureFile}
-            removed={signatureRemoved}
-            uploading={uploadingFiles}
-            onFileChange={onSignatureChange}
-            onRemove={onRemoveSignature}
-            onRestore={onRestoreSignature}
-          />
-        </div>
-        <Row>
-          <Field
-            label="ID Number"
-            field="id_number"
-            data={data}
-            onChange={onChange}
-            required
-            invalid={invalid("id_number")}
-          />
-          <Field
-            label="Department"
-            field="department"
-            data={data}
-            onChange={onChange}
-            required
-            invalid={invalid("department")}
-          />
-        </Row>
-        <Row>
-          <Field
-            label="Position"
-            field="position"
-            data={data}
-            onChange={onChange}
-            required
-            invalid={invalid("position")}
-          />
-          <Field
-            label="Date Hired"
-            field="date_hired"
-            data={data}
-            onChange={onChange}
-            required
-            invalid={invalid("date_hired")}
-            type="date"
-          />
-        </Row>
-
-        {showPositionChangeSection && (
-          <PositionChangeSection data={data} onChange={onChange} />
-        )}
-
-        <Row>
-          <SelectField
-            label="Status"
-            field="status"
-            data={data}
-            onChange={onChange}
-            options={[...EMPLOYEE_STATUSES]}
-            required
-            invalid={invalid("status")}
-          />
-          <Field
-            label="Monthly Salary"
-            field="salary"
-            data={data}
-            onChange={onChange}
-            required
-            invalid={invalid("salary")}
-            type="number"
-            min={0}
-            step="0.01"
-          />
-        </Row>
-
-        <RegularEmployeeField
-          data={data}
-          onChange={onChange}
-          invalid={invalid("regularization_date")}
-        />
-
-        {/* NEW: optional De Minimis amount */}
-        <Row>
-          <Field
-            label="De Minimis (Optional)"
-            field="de_minimis"
-            data={data}
-            onChange={onChange}
-            invalid={invalid("de_minimis")}
-            type="number"
-            min={0}
-            step="0.01"
-            placeholder="Optional"
-          />
-          <div />
-        </Row>
-
-        <SubHeading>Personal Information</SubHeading>
-        <Row>
-          <Field
-            label="Last Name"
-            field="last_name"
-            data={data}
-            onChange={onChange}
-            required
-            invalid={invalid("last_name")}
-          />
-          <Field
-            label="First Name"
-            field="first_name"
-            data={data}
-            onChange={onChange}
-            required
-            invalid={invalid("first_name")}
-          />
-        </Row>
-        <Row>
-          <Field
-            label="Middle Name"
-            field="middle_name"
-            data={data}
-            onChange={onChange}
-          />
-          <NicknameField data={data} onChange={onChange} />
-        </Row>
-        <Row>
-          <Field
-            label="Suffix"
-            field="suffix"
-            data={data}
-            onChange={onChange}
-          />
-          <div />
-        </Row>
-        <Row>
-          <Field
-            label="Birthday"
-            field="birthday"
-            data={data}
-            onChange={onChange}
-            required
-            invalid={invalid("birthday")}
-            type="date"
-          />
-          <Field
-            label="Birthplace"
-            field="birthplace"
-            data={data}
-            onChange={onChange}
-          />
-        </Row>
-        <Row>
-          <SelectField
-            label="Civil Status"
-            field="civil_status"
-            data={data}
-            onChange={onChange}
-            options={["Single", "Married", "Widowed", "Separated", "Divorced"]}
-            required
-            invalid={invalid("civil_status")}
-          />
-          <SelectField
-            label="Gender"
-            field="gender"
-            data={data}
-            onChange={onChange}
-            options={["Male", "Female"]}
-            required
-            invalid={invalid("gender")}
-          />
-        </Row>
-      </TabsContent>
-
-      {/* ── Allowances ── */}
-      <TabsContent value="allowances" className="space-y-4 pt-4">
-        <p className="text-xs text-muted-foreground">
-          Optional. Check the allowances this employee currently receives and
-          enter the amount.
-        </p>
-        <div className="space-y-3">
-          {EMPLOYEE_ALLOWANCE_TYPES.map((type) => {
-            const state = data.allowances[type.key] ?? {
-              checked: false,
-              amount: "",
-            };
-            return (
-              <div key={type.key} className="flex items-center gap-2">
-                <Checkbox
-                  checked={state.checked}
-                  onCheckedChange={(v) =>
-                    onAllowanceChange(type.key, { checked: !!v })
-                  }
-                  id={`allowance_${type.key}`}
+      {/* ── Right content (scrolls on its own) ── */}
+      <div className="h-full min-w-0 flex-1 overflow-y-auto bg-slate-50/60 p-6 dark:bg-transparent">
+        {/* ── I. Personal Information (+ employment record) ── */}
+        <TabsContent value="employee" className="mt-0">
+          <div className="grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+            {/* Photo + signature */}
+            <div className="min-w-0">
+              <Section title="Photo & signature" hint="Optional.">
+                <EmployeeUploadField
+                  label="Profile image"
+                  fileType="profile-image"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  employeeId={employeeId}
+                  storagePath={data.profile_image_path}
+                  firstName={data.first_name}
+                  file={profileImageFile}
+                  removed={profileImageRemoved}
+                  uploading={uploadingFiles}
+                  onFileChange={onProfileImageChange}
+                  onRemove={onRemoveProfileImage}
+                  onRestore={onRestoreProfileImage}
                 />
-                <Label
-                  htmlFor={`allowance_${type.key}`}
-                  className="font-normal min-w-[190px]"
-                >
-                  {type.label}
-                </Label>
-                {state.checked && (
-                  <Input
+                <EmployeeUploadField
+                  label="Signature"
+                  fileType="signature"
+                  accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                  employeeId={employeeId}
+                  storagePath={data.signature_path}
+                  firstName={data.first_name}
+                  file={signatureFile}
+                  removed={signatureRemoved}
+                  uploading={uploadingFiles}
+                  onFileChange={onSignatureChange}
+                  onRemove={onRemoveSignature}
+                  onRestore={onRestoreSignature}
+                />
+              </Section>
+            </div>
+
+            {/* Fields */}
+            <div className="min-w-0 space-y-5">
+              <Section title="Personal information">
+                <Row cols={4}>
+                  <Field
+                    label="Last Name"
+                    field="last_name"
+                    data={data}
+                    onChange={onChange}
+                    required
+                    invalid={invalid("last_name")}
+                  />
+                  <Field
+                    label="First Name"
+                    field="first_name"
+                    data={data}
+                    onChange={onChange}
+                    required
+                    invalid={invalid("first_name")}
+                  />
+                  <Field
+                    label="Middle Name"
+                    field="middle_name"
+                    data={data}
+                    onChange={onChange}
+                  />
+                  <Field
+                    label="Extension (Jr., Sr.)"
+                    field="suffix"
+                    data={data}
+                    onChange={onChange}
+                  />
+                </Row>
+                <Row>
+                  <Field
+                    label="Date of Birth"
+                    field="birthday"
+                    data={data}
+                    onChange={onChange}
+                    required
+                    invalid={invalid("birthday")}
+                    type="date"
+                  />
+                  <Field
+                    label="Place of Birth"
+                    field="birthplace"
+                    data={data}
+                    onChange={onChange}
+                  />
+                  <NicknameField data={data} onChange={onChange} />
+                </Row>
+                <Row>
+                  <SelectField
+                    label="Sex at Birth"
+                    field="gender"
+                    data={data}
+                    onChange={onChange}
+                    options={["Male", "Female"]}
+                    required
+                    invalid={invalid("gender")}
+                  />
+                  <SelectField
+                    label="Civil Status"
+                    field="civil_status"
+                    data={data}
+                    onChange={onChange}
+                    options={[
+                      "Single",
+                      "Married",
+                      "Widowed",
+                      "Separated",
+                      "Divorced",
+                      "Others",
+                    ]}
+                    required
+                    invalid={invalid("civil_status")}
+                  />
+                </Row>
+              </Section>
+
+              {/* PDS Section I extras: citizenship, height, weight, blood type, UMID, PhilSys, permanent address */}
+              <PdsPersonalExtras pds={pds} onPdsChange={onPdsChange} />
+
+              <Section title="Employment record">
+                <Row>
+                  <Field
+                    label="ID Number"
+                    field="id_number"
+                    data={data}
+                    onChange={onChange}
+                    required
+                    invalid={invalid("id_number")}
+                  />
+                  <OfficeSelectField
+                    data={data}
+                    onChange={onChange}
+                    invalid={invalid("department")}
+                  />
+                  <SelectField
+                    label="Employment Type"
+                    field="employment_type"
+                    data={data}
+                    onChange={onChange}
+                    options={EMPLOYMENT_TYPES}
+                    required
+                    invalid={invalid("employment_type")}
+                  />
+                </Row>
+                <Row>
+                  <Field
+                    label="Position"
+                    field="position"
+                    data={data}
+                    onChange={onChange}
+                    required
+                    invalid={invalid("position")}
+                  />
+                  <Field
+                    label="Date Hired"
+                    field="date_hired"
+                    data={data}
+                    onChange={onChange}
+                    required
+                    invalid={invalid("date_hired")}
+                    type="date"
+                  />
+                  {employeeId ? (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        Status
+                      </Label>
+                      <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+                        {data.status}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Palitan sa status dropdown ng table.
+                      </p>
+                    </div>
+                  ) : (
+                    <SelectField
+                      label="Status"
+                      field="status"
+                      data={data}
+                      onChange={onChange}
+                      options={[...EMPLOYEE_STATUSES]}
+                      required
+                      invalid={invalid("status")}
+                    />
+                  )}
+                </Row>
+                <Row>
+                  <Field
+                    label="De Minimis (Optional)"
+                    field="de_minimis"
+                    data={data}
+                    onChange={onChange}
+                    invalid={invalid("de_minimis")}
                     type="number"
                     min={0}
                     step="0.01"
-                    placeholder="Amount"
-                    value={state.amount}
-                    onChange={(e) =>
-                      onAllowanceChange(type.key, { amount: e.target.value })
-                    }
-                    className="w-40"
+                    placeholder="Optional"
                   />
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </TabsContent>
+                </Row>
+              </Section>
+              <PlantillaPaySection
+                data={data}
+                onChange={onChange}
+                invalid={invalid}
+              />
+              <AppointmentSection
+                data={data}
+                onChange={onChange}
+                invalidExpiry={invalid("appointment_expiry_date")}
+              />
 
-      {/* ── Government ID Numbers ── */}
-      <TabsContent value="government" className="space-y-4 pt-4">
-        <p className="text-xs text-muted-foreground">
-          All fields in this section are optional.
-        </p>
-        <Row>
-          <Field
-            label="SSS Number"
-            field="sss_number"
-            data={data}
-            onChange={onChange}
-          />
-          <Field
-            label="PhilHealth Number"
-            field="philhealth_number"
-            data={data}
-            onChange={onChange}
-          />
-        </Row>
-        <Row>
-          <Field
-            label="Pag-IBIG Number"
-            field="pagibig_number"
-            data={data}
-            onChange={onChange}
-          />
-          <Field
-            label="TIN Number"
-            field="tin_number"
-            data={data}
-            onChange={onChange}
-          />
-        </Row>
-      </TabsContent>
+              {showPositionChangeSection && (
+                <PositionChangeSection data={data} onChange={onChange} />
+              )}
+            </div>
+          </div>
+        </TabsContent>
 
-      {/* ── Family Information ── */}
-      <TabsContent value="family" className="space-y-4 pt-4">
-        <p className="text-xs text-muted-foreground">
-          All fields in this section are optional.
-        </p>
+        {/* ── II. Family Background ── */}
+        <TabsContent value="family" className="mt-0 space-y-5">
+          <p className="text-xs text-muted-foreground">
+            All fields in this section are optional.
+          </p>
 
-        <SubHeading>Mother&apos;s Maiden Name</SubHeading>
-        <Row>
-          <Field
-            label="Last Name"
-            field="m_last_name"
-            data={data}
-            onChange={onChange}
-          />
-          <Field
-            label="First Name"
-            field="m_first_name"
-            data={data}
-            onChange={onChange}
-          />
-        </Row>
-        <Row>
-          <Field
-            label="Middle Name"
-            field="m_middle_name"
-            data={data}
-            onChange={onChange}
-          />
-          <Field
-            label="Suffix"
-            field="m_suffix"
-            data={data}
-            onChange={onChange}
-          />
-        </Row>
+          {/* Spouse + children (PDS) */}
+          <PdsSpouseChildren pds={pds} onPdsChange={onPdsChange} />
 
-        <SubHeading>Father&apos;s Name</SubHeading>
-        <Row>
-          <Field
-            label="Last Name"
-            field="f_last_name"
-            data={data}
-            onChange={onChange}
-          />
-          <Field
-            label="First Name"
-            field="f_first_name"
-            data={data}
-            onChange={onChange}
-          />
-        </Row>
-        <Row>
-          <Field
-            label="Middle Name"
-            field="f_middle_name"
-            data={data}
-            onChange={onChange}
-          />
-          <Field
-            label="Suffix"
-            field="f_suffix"
-            data={data}
-            onChange={onChange}
-          />
-        </Row>
-      </TabsContent>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Section title="Mother's maiden name">
+              <Row cols={2}>
+                <Field
+                  label="Last Name"
+                  field="m_last_name"
+                  data={data}
+                  onChange={onChange}
+                />
+                <Field
+                  label="First Name"
+                  field="m_first_name"
+                  data={data}
+                  onChange={onChange}
+                />
+                <Field
+                  label="Middle Name"
+                  field="m_middle_name"
+                  data={data}
+                  onChange={onChange}
+                />
+                <Field
+                  label="Suffix"
+                  field="m_suffix"
+                  data={data}
+                  onChange={onChange}
+                />
+              </Row>
+            </Section>
 
-      {/* ── Contact Information ── */}
-      <TabsContent value="contact" className="space-y-4 pt-4">
-        <p className="text-xs text-muted-foreground">
-          All fields in this section are optional.
-        </p>
-        <Row>
-          <Field
-            label="Mobile Number"
-            field="mobile_number"
+            <Section title="Father's name">
+              <Row cols={2}>
+                <Field
+                  label="Last Name"
+                  field="f_last_name"
+                  data={data}
+                  onChange={onChange}
+                />
+                <Field
+                  label="First Name"
+                  field="f_first_name"
+                  data={data}
+                  onChange={onChange}
+                />
+                <Field
+                  label="Middle Name"
+                  field="f_middle_name"
+                  data={data}
+                  onChange={onChange}
+                />
+                <Field
+                  label="Suffix"
+                  field="f_suffix"
+                  data={data}
+                  onChange={onChange}
+                />
+              </Row>
+            </Section>
+          </div>
+        </TabsContent>
+
+        {/* ── III. Educational Background ── */}
+        <TabsContent value="education" className="mt-0">
+          <PdsEducation pds={pds} onPdsChange={onPdsChange} />
+        </TabsContent>
+
+        {/* ── IV. Civil Service Eligibility ── */}
+        <TabsContent value="eligibility" className="mt-0">
+          <PdsEligibility pds={pds} onPdsChange={onPdsChange} />
+        </TabsContent>
+
+        {/* ── V. Work Experience ── */}
+        <TabsContent value="work" className="mt-0">
+          <PdsWork pds={pds} onPdsChange={onPdsChange} />
+        </TabsContent>
+
+        {/* ── VI. Voluntary Work + VII. Learning & Development ── */}
+        <TabsContent value="learning" className="mt-0">
+          <PdsVoluntaryAndTraining pds={pds} onPdsChange={onPdsChange} />
+        </TabsContent>
+
+        {/* ── VIII. Other Information, Q34–40, References ── */}
+        <TabsContent value="other" className="mt-0">
+          <PdsOtherInfo pds={pds} onPdsChange={onPdsChange} />
+        </TabsContent>
+
+        {/* ── Government ID Numbers (agency-side) ── */}
+        <TabsContent value="government" className="mt-0 space-y-5">
+          <p className="text-xs text-muted-foreground">
+            All fields in this section are optional.
+          </p>
+
+          {isGsis && (
+            <Section title="GSIS & eligibility">
+              <Row cols={2}>
+                <Field
+                  label="GSIS BP Number"
+                  field="gsis_bp_number"
+                  data={data}
+                  onChange={onChange}
+                />
+                <Field
+                  label="CSC Eligibility (summary)"
+                  field="csc_eligibility"
+                  data={data}
+                  onChange={onChange}
+                  placeholder="e.g. CSC Professional"
+                />
+              </Row>
+            </Section>
+          )}
+
+          <Section title="SALN">
+            <Row cols={2}>
+              <SelectField
+                label="SALN Status"
+                field="saln_status"
+                data={data}
+                onChange={onChange}
+                options={SALN_STATUSES}
+              />
+              <Field
+                label="SALN Year"
+                field="saln_year"
+                data={data}
+                onChange={onChange}
+                type="number"
+                min={2000}
+                placeholder="e.g. 2025"
+              />
+            </Row>
+          </Section>
+
+          <Section title="Government numbers">
+            <Row cols={4}>
+              <Field
+                label="SSS Number (optional)"
+                field="sss_number"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="PhilHealth Number"
+                field="philhealth_number"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="Pag-IBIG Number"
+                field="pagibig_number"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="TIN Number"
+                field="tin_number"
+                data={data}
+                onChange={onChange}
+              />
+            </Row>
+          </Section>
+        </TabsContent>
+
+        {/* ── Contact / Residential Address ── */}
+        <TabsContent value="contact" className="mt-0 space-y-5">
+          <p className="text-xs text-muted-foreground">
+            All fields in this section are optional. This is the residential
+            address; the permanent address is under I. Personal.
+          </p>
+
+          <Section title="Contact">
+            <Row>
+              <Field
+                label="Mobile Number"
+                field="mobile_number"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="Email Address"
+                field="email_address"
+                data={data}
+                onChange={onChange}
+                type="email"
+              />
+            </Row>
+          </Section>
+
+          <Section title="Emergency contact">
+            <Row cols={2}>
+              <Field
+                label="Contact Person"
+                field="emergency_contact_name"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="Mobile Number"
+                field="emergency_contact_mobile_number"
+                data={data}
+                onChange={onChange}
+              />
+            </Row>
+          </Section>
+
+          <Section title="Residential address">
+            <Row>
+              <Field
+                label="House Number"
+                field="house_number"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="Street"
+                field="street"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="Village"
+                field="village"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="Subdivision"
+                field="subdivision"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="Barangay"
+                field="barangay"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="City / Municipality"
+                field="city_municipality"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="Province"
+                field="province"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="Region"
+                field="region"
+                data={data}
+                onChange={onChange}
+              />
+              <Field
+                label="Zip Code"
+                field="zip_code"
+                data={data}
+                onChange={onChange}
+              />
+            </Row>
+          </Section>
+        </TabsContent>
+
+        {/* ── Allowances ── */}
+        <TabsContent value="allowances" className="mt-0">
+          <AllowancesAndLoansSection
             data={data}
-            onChange={onChange}
+            onAllowanceChange={onAllowanceChange}
+            onChange={onChange as any}
           />
-          <Field
-            label="Email Address"
-            field="email_address"
-            data={data}
-            onChange={onChange}
-            type="email"
-          />
-        </Row>
-        <Row>
-          <Field
-            label="Emergency Contact Person"
-            field="emergency_contact_name"
-            data={data}
-            onChange={onChange}
-          />
-          <Field
-            label="Emergency Contact Mobile Number"
-            field="emergency_contact_mobile_number"
-            data={data}
-            onChange={onChange}
-          />
-        </Row>
-        <Row>
-          <Field
-            label="House Number"
-            field="house_number"
-            data={data}
-            onChange={onChange}
-          />
-          <Field
-            label="Street"
-            field="street"
-            data={data}
-            onChange={onChange}
-          />
-        </Row>
-        <Row>
-          <Field
-            label="Village"
-            field="village"
-            data={data}
-            onChange={onChange}
-          />
-          <Field
-            label="Subdivision"
-            field="subdivision"
-            data={data}
-            onChange={onChange}
-          />
-        </Row>
-        <Row>
-          <Field
-            label="Barangay"
-            field="barangay"
-            data={data}
-            onChange={onChange}
-          />
-          <Field
-            label="Region"
-            field="region"
-            data={data}
-            onChange={onChange}
-          />
-        </Row>
-        <Row>
-          <Field
-            label="Province"
-            field="province"
-            data={data}
-            onChange={onChange}
-          />
-          <Field
-            label="City / Municipality"
-            field="city_municipality"
-            data={data}
-            onChange={onChange}
-          />
-        </Row>
-        <Row>
-          <Field
-            label="Zip Code"
-            field="zip_code"
-            data={data}
-            onChange={onChange}
-          />
-          <div />
-        </Row>
-      </TabsContent>
+        </TabsContent>
+        <TabsContent value="payroll" className="mt-0">
+          <PayrollDetailsSection data={data} onChange={onChange} />
+        </TabsContent>
+      </div>
     </Tabs>
   );
 }

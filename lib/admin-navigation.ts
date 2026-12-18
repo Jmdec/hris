@@ -1,9 +1,9 @@
+// lib/nav-config.ts
 import {
   Award,
-  BadgeCheck,
   Banknote,
   BarChart3,
-  Boxes,
+  Briefcase,
   Building2,
   CalendarClock,
   CalendarDays,
@@ -11,38 +11,33 @@ import {
   ClipboardCheck,
   ClipboardList,
   Clock,
+  Coins,
   FileCheck,
   FileSignature,
-  FileSpreadsheet,
   FileText,
   Fingerprint,
   Flag,
-  FolderOpen,
   FolderUp,
+  Gavel,
   Gift,
+  GraduationCap,
+  HandCoins,
   History,
   Home,
   Hourglass,
   IdCard,
+  Inbox,
+  Landmark,
   ListChecks,
-  Mail,
-  Map,
-  Megaphone,
-  MessageSquare,
-  Package,
-  PackageCheck,
-  Palette,
   Plane,
-  Receipt,
-  Search,
-  SearchCheck,
+  Route,
+  ScrollText,
   Settings,
-  Ticket,
+  Sunset,
+  Timer,
   TrendingUp,
-  UserCheck,
+  UserSearch,
   Users,
-  UsersRound,
-  Video,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -66,7 +61,7 @@ export interface NavItem {
   /** Omit for the default: visible when the user has the directory permission. */
   access?: NavAccess;
   /**
-   * NEW: Show the item if the user has ANY of these directory permissions
+   * Show the item if the user has ANY of these directory permissions
    * (used by pages that combine several directories into tabs).
    */
   anyOf?: string[];
@@ -110,49 +105,51 @@ const NAV_GROUP_CONFIG: NavGroup[] = [
     icon: Home,
     subLabels: true,
     sections: [
-      // {
-      //   title: "Home",
-      //   items: [
-      //     {
-      //       href: "/admin/dashboard",
-      //       label: "Home",
-      //       icon: Home,
-      //       access: "everyone",
-      //     },
-      //   ],
-      // },
-      // {
-      //   title: "Tasks",
-      //   items: [
-      //     { href: "/admin/my-tasks", label: "My Tasks", icon: ListChecks },
-      //     {
-      //       href: "/admin/task-management",
-      //       label: "Assign & Monitor Tasks",
-      //       icon: ClipboardList,
-      //     },
-      //   ],
-      // },
+      {
+        // NOTE: keep this title as "Approvals". NAV_SECTIONS and
+        // EMPLOYEE_NAV_SECTIONS below look it up by name.
+        title: "Approvals",
+        items: [
+          // One inbox for Leave, Overtime/CTO, Travel Order and COE.
+          // Department heads see it with any of these permissions.
+          {
+            href: "/admin/for-approval",
+            label: "Approvals Inbox",
+            icon: Inbox,
+            anyOf: [
+              "leave_requests",
+              "timekeeping",
+              "travel_orders",
+              "clearance_form",
+            ],
+          },
+          {
+            href: "/admin/leave-request",
+            label: "Leave Approvals",
+            icon: ListChecks,
+          },
+        ],
+      },
       {
         title: "My Requests",
         items: [
           { href: "/admin/my-leave", label: "My Leave", icon: CalendarRange },
           {
             href: "/admin/my-overtime",
-            label: "My Overtime",
+            label: "My Overtime / CTO",
             icon: Hourglass,
           },
           { href: "/admin/my-coe", label: "My COE", icon: FileText },
           {
             href: "/admin/my-evaluation",
-            label: "My Evaluation",
+            label: "My Performance (IPCR)",
             icon: ClipboardCheck,
           },
-          // Employee side of Item Replacement (company ID / polo shirt).
-          // {
-          //   href: "/admin/my-company-items",
-          //   label: "My Company Items",
-          //   icon: Package,
-          // },
+          {
+            href: "/admin/my-travel-orders",
+            label: "My Travel Order / Locator Slip",
+            icon: Route,
+          },
         ],
       },
       {
@@ -185,233 +182,187 @@ const NAV_GROUP_CONFIG: NavGroup[] = [
           },
         ],
       },
-      {
-        title: "Approvals",
-        items: [
-          {
-            href: "/admin/for-approval",
-            label: "For Approval",
-            icon: BadgeCheck,
-            access: "hr",
-          },
-        ],
-      },
     ],
   },
 
   {
+    // Key stays "company_tools" because NAV_SECTIONS below looks it up.
+    // Only the visible title changed.
     key: "company_tools",
-    title: "Company Tools",
-    icon: Building2,
+    title: "HR & Payroll",
+    icon: Landmark,
     subLabels: true,
     sections: [
       {
+        // NOTE: keep this title as "HR". buildNavGroups renames it to
+        // "Department" for non-HR users.
         title: "HR",
         items: [
-          { href: "/admin/masterfile", label: "Employees", icon: Users },
+          // Folder is app/admin/masterfile
+          { href: "/admin/masterfile", label: "PDS", icon: Users },
           {
             href: "/admin/employee-files",
             label: "201 Files",
             icon: FolderUp,
             access: "hr",
           },
-
-          // { href: "/admin/careers", label: "Hiring", icon: UsersRound },
-          // Job descriptions used as the Annex of the job offer (.docx).
-          // {
-          //   href: "/admin/job-descriptions",
-          //   label: "Job Offer / Descriptions",
-          //   icon: FileSignature,
-          //   access: "superadmin",
-          // },
-
-          // CHANGED: one page with two tabs (Tardiness + Leave Monitoring).
-          // Visible if the user has either directory. The Leave Monitoring
-          // tab itself is still HR/admin only (checked inside the page).
+          // Printable, built from appointments + position history.
+          {
+            href: "/admin/service-record",
+            label: "Service Record",
+            icon: ScrollText,
+          },
+          { href: "/admin/offices", label: "Offices", icon: Building2 },
+          {
+            href: "/admin/job-descriptions",
+            label: "Job Descriptions",
+            icon: Briefcase,
+            access: "hr",
+          },
+          {
+            href: "/admin/salary-schedule",
+            label: "Salary Schedule",
+            icon: Banknote,
+          },
+          {
+            href: "/admin/plantilla",
+            label: "Plantilla of Personnel",
+            icon: ClipboardList,
+          },
+          // Recruitment, Selection and Placement. Uses the "careers"
+          // permission (see NAV_DIRECTORY_BY_HREF).
+          {
+            href: "/admin/recruitment",
+            label: "Recruitment (RSP)",
+            icon: UserSearch,
+            access: "hr",
+          },
+          {
+            href: "/admin/step-increment",
+            label: "Step Increment",
+            icon: TrendingUp,
+            access: "hr",
+          },
+          {
+            href: "/admin/leave-types",
+            label: "Leave Types",
+            icon: CalendarRange,
+          },
+          // One page with two tabs (Tardiness + Leave Monitoring).
+          // Visible if the user has either directory.
           {
             href: "/admin/attendance-monitoring",
             label: "Attendance Monitoring",
             icon: Clock,
             anyOf: ["tardiness", "leave_requests"],
           },
-          // REMOVED: "/admin/leave-request" (Leave Monitoring). It is now a
-          // tab inside Attendance Monitoring.
+          {
+            href: "/admin/overtime-cto",
+            label: "Overtime / CTO",
+            icon: Timer,
+          },
           {
             href: "/admin/evaluation-monitoring",
-            label: "Evaluations",
+            label: "Performance (SPMS / IPCR)",
             icon: Award,
           },
-
+          {
+            href: "/admin/learning-development",
+            label: "Learning & Development",
+            icon: GraduationCap,
+          },
+          {
+            href: "/admin/disciplinary-cases",
+            label: "Disciplinary Cases",
+            icon: Gavel,
+            access: "hr",
+          },
+          {
+            href: "/admin/saln-monitoring",
+            label: "SALN Monitoring",
+            icon: FileSignature,
+            access: "hr",
+          },
           {
             href: "/admin/leave-credits",
             label: "Leave Credits",
             icon: CalendarClock,
           },
-          // {
-          //   href: "/admin/employee-clearance-form",
-          //   label: "Employee Documents",
-          //   icon: ClipboardCheck,
-          //   access: "hr",
-          //   standby: true,
-          // },
           {
             href: "/admin/coe-requests",
             label: "COE Requests",
             icon: FileCheck,
             access: "hr",
           },
-
-          // OJT Attendance: commented out for now. Uncomment to restore
-          // (and re-import CalendarCheck from lucide-react).
-          // {
-          //   href: "/admin/attendance",
-          //   label: "OJT Attendance",
-          //   icon: CalendarCheck,
-          // },
+          {
+            href: "/admin/travel-orders",
+            label: "Travel Order / Locator Slip",
+            icon: Route,
+          },
+          {
+            href: "/admin/retirement",
+            label: "Retirement Processing",
+            icon: Sunset,
+            access: "hr",
+          },
+          {
+            href: "/admin/reports",
+            label: "Reports",
+            icon: BarChart3,
+            access: "hr",
+          },
         ],
       },
       {
         title: "Payroll",
         items: [
           { href: "/admin/payroll", label: "Payroll", icon: Banknote },
-          // {
-          //   href: "/admin/payroll?tab=payslip",
-          //   label: "Payslip",
-          //   icon: FileText,
-          // },
-          //
+          {
+            href: "/admin/pay-components",
+            label: "Allowances & Deductions",
+            icon: Wallet,
+          },
           {
             href: "/admin/timekeeping",
-            label: "Timekeeping",
+            label: "Timekeeping / DTR",
             icon: Fingerprint,
           },
           {
-            href: "/admin/duesCollection",
-            label: "Dues & Collections",
-            icon: Banknote,
+            href: "/admin/loans",
+            label: "Loans",
+            icon: Coins,
           },
-          // {
-          //   href: "/admin/contracts",
-          //   label: "Commissions",
-          //   icon: FileSignature,
-          //   // standby: true,
-          // },
+
+          // href kept as /13thmonth so the existing route and the
+          // "thirteenth_month_pay" permission still work.
           {
             href: "/admin/13thmonth",
-            label: "13th Month Pay",
+            label: "Bonuses & Cash Gift",
             icon: Gift,
           },
+          // href kept as /final-pay so the route and permission still work.
           {
             href: "/admin/final-pay",
-            label: "Final Pay",
-            icon: Wallet,
-            standby: true,
+            label: "Terminal Leave Benefits",
+            icon: HandCoins,
+          },
+          // GSIS, PhilHealth, Pag-IBIG, BIR remittance lists.
+          {
+            href: "/admin/remittances",
+            label: "Remittances",
+            icon: Landmark,
           },
         ],
       },
       {
         title: "Office",
         items: [
-          // {
-          //   href: "/admin/company-items",
-          //   label: "Company Items",
-          //   icon: Package,
-          //   standby: true,
-          // },
-
           {
             href: "/admin/general-calendar",
             label: "General Calendar",
             icon: CalendarDays,
             access: "superadmin",
           },
-
-          // {
-          //   href: "/admin/office-supply",
-          //   label: "Office Supplies",
-          //   icon: Boxes,
-          // },
-          // {
-          //   href: "/admin/invoice",
-          //   label: "Invoices",
-          //   icon: Receipt,
-          // },
-          // {
-          //   href: "/admin/quotation",
-          //   label: "Quotations",
-          //   icon: FileSpreadsheet,
-          // },
-          // {
-          //   href: "/admin/item-replacement",
-          //   label: "Company Item Replacement",
-          //   icon: PackageCheck,
-          // },
-        ],
-      },
-      {
-        title: "INFINITECH WEBSITE",
-        items: [
-          // {
-          //   href: "/admin/website-directory",
-          //   label: "Leads",
-          //   icon: FolderOpen,
-          // },
-          // { href: "/admin/inquiries", label: "Inquiries", icon: MessageSquare },
-          // {
-          //   href: "/admin/website-audit",
-          //   label: "Website Audit",
-          //   icon: Search,
-          // },
-          // { href: "/admin/seo-audits", label: "SEO Audit", icon: SearchCheck },
-          // {
-          //   href: "/admin/client-assessment",
-          //   label: "Client Assessment",
-          //   icon: UserCheck,
-          // },
-          // {
-          //   href: "/admin/demo-requirements",
-          //   label: "Demo Website Requirements",
-          //   icon: FileCheck,
-          // },
-          // {
-          //   href: "/admin/graphic-design",
-          //   label: "Graphic Design",
-          //   icon: Palette,
-          // },
-          // {
-          //   href: "/admin/social-media-management",
-          //   label: "Social Media Management",
-          //   icon: Megaphone,
-          // },
-          // { href: "/admin/paid-ads", label: "Paid Ads", icon: TrendingUp },
-          // {
-          //   href: "/admin/market-research",
-          //   label: "Market Research",
-          //   icon: BarChart3,
-          // },
-          // {
-          //   href: "/admin/portal-demo",
-          //   label: "Portal Demo",
-          //   icon: FolderOpen,
-          // },
-          // {
-          //   href: "/admin/tiktok-shop-opening",
-          //   label: "TikTok Shop Opening",
-          //   icon: TrendingUp,
-          // },
-          // { href: "/admin/blog", label: "Blog", icon: FileText },
-          // { href: "/admin/survey", label: "Survey", icon: ClipboardList },
-          // {
-          //   href: "/admin/juantap-survey",
-          //   label: "Juantap Survey",
-          //   icon: IdCard,
-          // },
-          // { href: "/admin/video-survey", label: "Video Survey", icon: Video },
-          // {
-          //   href: "/admin/support-tickets",
-          //   label: "Support Tickets",
-          //   icon: Ticket,
-          // },
         ],
       },
     ],
@@ -429,32 +380,12 @@ const NAV_GROUP_CONFIG: NavGroup[] = [
         title: "Settings",
         items: [
           // Opened from buttons on the Settings page (/admin/settings).
-          // {
-          //   href: "/admin/access-management",
-          //   label: "User Access",
-          //   icon: Users,
-          //   hidden: true,
-          // },
-          // {
-          //   href: "/admin/roadmap",
-          //   label: "System Roadmap",
-          //   icon: Map,
-          //   access: "superadmin",
-          //   hidden: true,
-          // },
           {
             href: "/admin/audit-logs",
             label: "User Log",
             icon: History,
             hidden: true,
           },
-          // {
-          //   href: "/admin/email-settings",
-          //   label: "Email Settings",
-          //   icon: Mail,
-          //   standby: true,
-          //   hidden: true,
-          // },
         ],
       },
     ],
@@ -468,57 +399,46 @@ const NAV_GROUP_CONFIG: NavGroup[] = [
 export const NAV_DIRECTORY_BY_HREF: Record<string, string> = {
   "/admin/masterfile": "employee_masterfile",
   "/admin/tardiness": "tardiness",
-  // NEW: the combined page keeps using the existing "tardiness" permission,
+  // The combined page keeps using the existing "tardiness" permission,
   // so current users' access does not break.
   "/admin/attendance-monitoring": "tardiness",
   "/admin/timekeeping": "timekeeping",
-  "/admin/website-directory": "website_directory",
-  "/admin/inquiries": "inquiries",
-  "/admin/website-audit": "website_audit",
-  "/admin/seo-audits": "seo_audit",
-  "/admin/client-assessment": "client_assessment",
-  "/admin/demo-requirements": "demo_requirements",
-  "/admin/graphic-design": "graphic_design",
-  "/admin/social-media-management": "social_media_management",
-  "/admin/paid-ads": "paid_ads",
-  "/admin/market-research": "market_research",
-  "/admin/blog": "blog",
-  "/admin/contracts": "contracts",
-  "/admin/careers": "careers",
-  "/admin/survey": "survey",
-  "/admin/juantap-survey": "juantap_survey",
-  "/admin/video-survey": "video_survey",
-  "/admin/support-tickets": "support_tickets",
   "/admin/employee-clearance-form": "clearance_form",
   "/admin/leave-request": "leave_requests",
   "/admin/my-leave": "my_leave",
   "/admin/my-overtime": "my_overtime",
   "/admin/my-evaluation": "my_evaluation",
-
   "/admin/attendance": "ojt_attendance",
-  "/admin/portal-demo": "portal_demo",
-  "/admin/tiktok-shop-opening": "tiktok_shop",
   "/admin/access-management": "user_access_management",
   "/admin/audit-logs": "system_audit_logs",
   "/admin/task-management": "task_management",
   "/admin/my-tasks": "my_tasks",
+  // The inbox is shown via `anyOf` (see the item). This mapping only keeps it
+  // in the permission list, deduped with Leave Approvals.
   "/admin/for-approval": "leave_requests",
   "/admin/coe-requests": "clearance_form",
   "/admin/my-coe": "my_coe",
   "/admin/payroll": "payroll",
-  // New pages
   "/admin/evaluation-monitoring": "evaluations",
   "/admin/leave-credits": "leave_credits",
   "/admin/13thmonth": "thirteenth_month_pay",
   "/admin/final-pay": "final_pay",
-  "/admin/company-items": "company_items",
-  "/admin/office-supply": "office_supplies",
-  "/admin/item-replacement": "item_replacement",
-  "/admin/my-company-items": "my_item_replacement",
-  "/admin/email-settings": "email_settings",
   "/admin/employee-files": "employee_files",
-  "/admin/invoice": "invoice",
-  "/admin/quotation": "quotation",
+  "/admin/service-record": "service_record",
+  "/admin/travel-orders": "travel_orders",
+  "/admin/my-travel-orders": "my_travel_orders",
+  "/admin/remittances": "remittances",
+  "/admin/loans": "loans",
+  // New HR pages.
+  "/admin/overtime-cto": "overtime_cto",
+  "/admin/step-increment": "step_increment",
+  // Recruitment reuses the existing "careers" permission.
+  "/admin/recruitment": "careers",
+  "/admin/learning-development": "learning_development",
+  "/admin/disciplinary-cases": "disciplinary_cases",
+  "/admin/retirement": "retirement",
+  "/admin/reports": "reports",
+  "/admin/saln-monitoring": "saln_monitoring",
 };
 
 export const hasDirectoryAccess = (keys: string[], directory: string) =>
@@ -530,12 +450,16 @@ const NO_DIRECTORY_HREFS = new Set([
   "/admin/dashboard",
   "/admin/roadmap",
   "/admin/general-calendar",
-  "/admin/job-descriptions",
   "/admin/my-milestones",
   "/admin/my-leave-credits",
   "/admin/my-clearance",
   "/admin/my-profile",
 ]);
+
+// NOTE: /admin/job-descriptions is a sidebar item with access: "hr". With no
+// mapping, its directory key falls back to "job_descriptions" (from the URL).
+// If you want it open to every HR user without a separate permission, add it
+// to NO_DIRECTORY_HREFS instead.
 
 export function getDirectoryKeyForHref(rawHref: string): string | undefined {
   const href = rawHref.split("?")[0];
@@ -559,8 +483,8 @@ function getAdminNavigationDirectoryEntries() {
     ),
   );
 
-  // Some pages share a directory key (e.g. Leave Monitoring and For Approval
-  // both use "leave_requests"), so list each directory only once.
+  // Some pages share a directory key (e.g. Leave Monitoring and Leave
+  // Approvals both use "leave_requests"), so list each directory only once.
   const seen = new Set<string>();
   return items.flatMap(({ href, label, module }) => {
     const key = getDirectoryKeyForHref(href);
@@ -610,7 +534,7 @@ function buildNavGroups(
     if (item.access === "hr" && !isHr) return false;
     if (item.access === "everyone") return true;
 
-    // NEW: combined pages show if the user has ANY of the listed directories.
+    // Combined pages show if the user has ANY of the listed directories.
     if (item.anyOf) {
       return (
         isSuperadmin ||
@@ -640,7 +564,7 @@ function buildNavGroups(
   })).filter((group) => group.sections.length > 0);
 }
 
-/** Sidebar groups. Hidden items (e.g. User Access, System Roadmap) are left out. */
+/** Sidebar groups. Hidden items (e.g. User Log) are left out. */
 export function getNavGroups(
   permissionKeys: string[],
   isSuperadmin: boolean,
@@ -662,7 +586,12 @@ const ALL_NAV_ITEMS: NavItem[] = NAV_GROUP_CONFIG.flatMap((group) =>
 const findNavItem = (href: string): NavItem | undefined =>
   ALL_NAV_ITEMS.find((item) => item.href === href);
 
-/** Dashboard, User Access, Activity Log, Roadmap, General Calendar. */
+/**
+ * Dashboard, User Access, Activity Log, Roadmap, General Calendar.
+ * NOTE: only Activity Log and General Calendar exist in NAV_GROUP_CONFIG, so
+ * the other three are silently dropped. Add them to the config (or build
+ * these items directly here) if anything still imports this export.
+ */
 export const ADMIN_NAV_ITEMS: NavItem[] = [
   "/admin/dashboard",
   "/admin/access-management",
@@ -673,7 +602,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   .map(findNavItem)
   .filter((item): item is NavItem => Boolean(item));
 
-/** Admin-side sections (Approvals + everything under Company Tools). */
+/** Admin-side sections (Approvals + everything under HR & Payroll). */
 export const NAV_SECTIONS: NavSection[] = [
   ...NAV_GROUP_CONFIG.filter((group) => group.key === "my_workspace").flatMap(
     (group) =>

@@ -1,88 +1,56 @@
 // File: lib/coe/coe-shared.ts
 //
-// Company profiles, env-driven constants, and formatting helpers shared by
+// Company profile, constants, and formatting helpers shared by
 // generate-coe-docx.ts and generate-coe-pdf.ts. Pulled out into its own
 // module so the two generators can't drift out of sync with each other.
 
-import type { Coe } from "@/components/admin/coe-types";
+import type { Coe, CompanyKey } from "@/components/admin/coe-types";
+import { MUNICIPALITY } from "@/lib/municipality";
 
-export type CompanyKey = "infinitech" | "abic";
+export type { CompanyKey };
 
 export interface CompanyProfile {
   name: string;
   // File name only — resolved against public/images/ by each generator.
-  // Drop the actual PNGs in that folder; no other setup needed.
+  // Drop the actual PNG in that folder; no other setup needed.
   logoFile: string;
   /**
    * Header logo width in the `docx` package's ImageRun units (px, ~96dpi).
-   * Logos vary in how much fine detail they carry at a given width — a
-   * dense mark with a two-line subtext (like Infinitech's) needs to be
-   * rendered bigger before that subtext stays legible than a simpler mark
-   * (like ABIC's) does — so this is tuned per company rather than shared.
    * Falls back to each generator's own default (140) when omitted.
    */
   docxLogoWidth?: number;
   /**
    * Header logo width in `pdfmake`'s image units (pt, 72dpi — NOT the same
-   * scale as docxLogoWidth above, hence the separate field). Same
-   * per-company legibility reasoning as docxLogoWidth. Falls back to each
-   * generator's own default (90) when omitted.
+   * scale as docxLogoWidth above, hence the separate field). Falls back to
+   * each generator's own default (90) when omitted.
    */
   pdfLogoWidth?: number;
   /**
-   * Skip sharp's trim() padding-removal step for this company's logo
-   * before it's embedded/measured. trim() (even at a tightened
-   * threshold:1) was still shaving a sliver off the bottom edge of
-   * Infinitech's "ADVERTISING CORPORATION" subtext — its antialiased
-   * pixels apparently still read as near-enough to the corner/background
-   * color to count as "padding". Rather than keep chasing a threshold
-   * value, Infinitech's logo opts out of trimming entirely. Leave
-   * undefined/false for logos that DO have real transparent padding worth
-   * trimming (e.g. ABIC).
+   * Skip sharp's trim() padding-removal step for this logo before it's
+   * embedded/measured. Set to true if trim() clips fine detail near the
+   * edge of the logo (e.g. small text under a seal). Leave undefined/false
+   * for logos with real transparent padding worth trimming.
    */
   skipLogoTrim?: boolean;
 }
 
 export const COMPANY_PROFILES: Record<CompanyKey, CompanyProfile> = {
-  infinitech: {
-    name: process.env.COE_COMPANY_NAME ?? "HRIS",
-    logoFile: process.env.COE_INFINITECH_LOGO_FILE ?? "logo.png",
-    // Infinitech's mark carries a two-line subtext ("INFINITECH" /
-    // "ADVERTISING CORPORATION") that reads as blurry/compressed at the
-    // shared defaults — bumped up until it stays legible. Chosen to match
-    // roughly the same physical on-page size as the clearance
-    // CERTIFICATE's logoWidthPt: 140 (see lib/clearance/
-    // generate-clearance-shared.ts) — that one is pt-based via a 96/72
-    // conversion; docxLogoWidth is the px-equivalent, pdfLogoWidth the
-    // pt-equivalent for pdfmake.
-    docxLogoWidth: 155,
-    pdfLogoWidth: 140,
-    // See skipLogoTrim doc comment above — trim() was clipping into the
-    // subtext, so this logo is embedded untrimmed.
+  municipality: {
+    name: MUNICIPALITY.name,
+    logoFile: MUNICIPALITY.logoFile,
+    // Seal logos are usually square. Adjust these if it looks too big or small.
+    docxLogoWidth: 100,
+    pdfLogoWidth: 75,
     skipLogoTrim: false,
-  },
-  abic: {
-    name:
-      process.env.COE_ABIC_COMPANY_NAME ??
-      "ABIC REALTY & CONSULTANCY CORPORATION",
-    logoFile: process.env.COE_ABIC_LOGO_FILE ?? "ABIC-Realty-logo.png",
-    // No override — ABIC's simpler mark (no small subtext) reads fine at
-    // each generator's existing default width, and trim() is safe to run
-    // on it as-is (no fine text near the padding edge).
   },
 };
 
-export const DEFAULT_COMPANY_KEY: CompanyKey =
-  (process.env.COE_DEFAULT_COMPANY as CompanyKey) ?? "infinitech";
+export const DEFAULT_COMPANY_KEY: CompanyKey = "municipality";
 
-export const FOOTER_ADDRESS =
-  process.env.COE_FOOTER_ADDRESS ??
-  "Unit 311 Campos Rueda Bldg., Urban Avenue, Brgy. Pio Del Pilar, Makati City, 1230";
-export const FOOTER_PHONE = process.env.COE_FOOTER_PHONE ?? "(02) 7001-6157";
-export const ISSUED_CITY =
-  process.env.COE_ISSUED_CITY ?? "Makati City, Philippines";
-export const SIGNATORY_ROLE =
-  process.env.COE_SIGNATORY_ROLE ?? "Authorized Company Representative";
+export const FOOTER_ADDRESS = MUNICIPALITY.address;
+export const FOOTER_PHONE = MUNICIPALITY.phone;
+export const ISSUED_CITY = MUNICIPALITY.city;
+export const SIGNATORY_ROLE = MUNICIPALITY.signatoryTitle;
 
 export const formatDate = (iso: string | null | undefined) => {
   if (!iso) return "—";

@@ -1,5 +1,6 @@
 // File: components/admin/coe-types.ts
 
+import { MUNICIPALITY } from "@/lib/municipality";
 import {
   EMPLOYEE_ALLOWANCE_TYPES,
   type AllowanceFormState,
@@ -28,11 +29,10 @@ export interface EmployeeLookup {
 // admin picks it on the form, and it's carried straight through to the
 // Next.js doc generator (which decides the logo + company name from it).
 // Add a third entry here if a third company ever comes into play.
-export type CompanyKey = "infinitech" | "abic";
+export type CompanyKey = "municipality";
 
 export const COMPANY_OPTIONS: { value: CompanyKey; label: string }[] = [
-  { value: "infinitech", label: "HRIS" },
-  { value: "abic", label: "ABIC Realty & Consultancy Corporation" },
+  { value: "municipality", label: MUNICIPALITY.name },
 ];
 
 export interface Coe {
@@ -87,9 +87,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 // default — still a plain editable Input in CoeForm, just not blank, so the
 // common case needs zero typing but an unusual case (different signatory)
 // can still overwrite it.
-const DEFAULT_SIGNATORY_NAME = "MARIA KRISSA CHAREZ R. BONGON";
-const DEFAULT_SIGNATORY_TITLE =
-  "Executive Assistant to the CEO / Human Resource Officer";
+const DEFAULT_SIGNATORY_NAME = MUNICIPALITY.signatoryName;
+const DEFAULT_SIGNATORY_TITLE = MUNICIPALITY.signatoryTitle;
 
 export const emptyCoeForm = (): CoeFormData => ({
   id_number: "",
@@ -99,7 +98,7 @@ export const emptyCoeForm = (): CoeFormData => ({
   position: "",
   date_hired: null,
   salary: "",
-  company: "infinitech",
+  company: "municipality",
   allowances: emptyAllowancesState(),
   // Period From is auto-filled from the employee's date hired on lookup.
   // Period To is always manual — left blank so it can't be submitted unnoticed.

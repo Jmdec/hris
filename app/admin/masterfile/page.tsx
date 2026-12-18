@@ -17,7 +17,7 @@ import {
   FileText,
   Loader,
   Search,
-  Trash2,
+  Archive,
   UserPlus,
   Users,
   Pencil,
@@ -69,11 +69,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmployeeForm } from "@/components/admin/employee-form";
+import { emptyPds, mergePds, type PdsData } from "@/components/admin/pds-types";
 import EmployeeMilestones from "@/components/admin/employee-milestones";
 import {
   type Employee,
   type EmployeeFormData,
   type EmployeeStatus,
+  getDepartmentCode,
   emptyEmployee,
   emptyAllowancesState,
   allowancesToFormState,
@@ -166,18 +168,46 @@ const formatCurrency = (value?: string | null) => {
 
 // ── Gov ID pending marker ──
 const GOV_ID_FIELDS = [
-  { key: "sss_number", label: "SSS" },
-  { key: "philhealth_number", label: "PhilHealth" },
-  { key: "pagibig_number", label: "Pag-IBIG" },
-  { key: "tin_number", label: "TIN" },
+  { key: "gsis_bp_number", label: "GSIS", gsisOnly: true },
+  { key: "philhealth_number", label: "PhilHealth", gsisOnly: false },
+  { key: "pagibig_number", label: "Pag-IBIG", gsisOnly: false },
+  { key: "tin_number", label: "TIN", gsisOnly: false },
 ] as const;
 
 const PENDING_LABEL = "! Pending";
 
-// Returns labels of gov IDs that are still empty, e.g. ["SSS", "TIN"]
+// Walang GSIS ang Job Order at Contract of Service.
+const NON_GSIS_TYPES = ["Job Order", "Contract of Service"];
+
+const isGsisMember = (employee: Employee) =>
+  !NON_GSIS_TYPES.includes(String((employee as any).employment_type ?? ""));
+
+// Separation statuses (kailangan ng separation date + cause). Dapat tugma sa backend.
+const SEPARATED_STATUSES = [
+  "Resigned",
+  "Retired",
+  "Dismissed",
+  "Dropped from the Rolls",
+  "Transferred",
+];
+
+const SEPARATION_CAUSES = [
+  "Resignation",
+  "Retirement (Compulsory)",
+  "Retirement (Optional)",
+  "Dismissal",
+  "Dropped from the Rolls",
+  "Transfer to another agency",
+  "End of term",
+  "Death",
+];
+
+// Returns labels of gov IDs that are still empty, e.g. ["GSIS", "TIN"]
 const getMissingGovIds = (employee: Employee): string[] =>
   GOV_ID_FIELDS.filter(
-    ({ key }) => !String((employee as any)[key] ?? "").trim(),
+    ({ key, gsisOnly }) =>
+      (!gsisOnly || isGsisMember(employee)) &&
+      !String((employee as any)[key] ?? "").trim(),
   ).map(({ label }) => label);
 const isActiveEmployee = (employee: Employee) =>
   String(employee.status).trim().toLowerCase() === "active";
@@ -206,7 +236,9 @@ const getTurningAge = (birthday?: string | null) => {
   return age > 0 && age < 120 ? age : null;
 };
 
-// ── Work anniversary (base sa date_hired, "YYYY-MM-DD") ──
+// ── Work anniversary (base sa original_appointment_date, fallback date_hired) ──
+const getServiceStart = (e: Employee) =>
+  (e as any).original_appointment_date || e.date_hired;
 const isLeapYear = (year: number) =>
   (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 
@@ -240,7 +272,7 @@ const formatYears = (n: number) => `${n} ${n === 1 ? "year" : "years"}`;
 function AnniversaryNotice({ employee }: { employee: Employee }) {
   if (!isActiveEmployee(employee)) return null;
 
-  const years = getAnniversaryYears(employee.date_hired);
+  const years = getAnniversaryYears(getServiceStart(employee));
 
   if (years === null) return null;
 
@@ -273,7 +305,7 @@ function AvatarWithBirthdayHat({
         </span>
       )}
 
-      {isAnniversaryToday(employee.date_hired) && (
+      {isAnniversaryToday(getServiceStart(employee)) && (
         <span
           className="pointer-events-none absolute -bottom-1 -right-2 text-base leading-none"
           title="Work anniversary!"
@@ -530,24 +562,6 @@ function BirthdayCake() {
 // employee's masterfile "department" free-text field has to match one of
 // those four keys for clearance generation to find the right template, so
 // this normalizes it and flags anything that doesn't map cleanly.
-const CLEARANCE_DEPARTMENT_LABELS: Record<string, string> = {
-  it: "IT",
-  multimedia: "Multimedia",
-  studio: "Studio",
-  admin: "Admin",
-  sales: "Sales",
-  management: "Management",
-  marketing: "Marketing",
-};
-
-const normalizeClearanceDepartment = (
-  department?: string | null,
-): string | null => {
-  if (!department) return null;
-  const key = department.trim().toLowerCase();
-
-  return key in CLEARANCE_DEPARTMENT_LABELS ? key : null;
-};
 
 // Tells the admin layout (sidebar dots) to re-fetch right away.
 const notifyMasterfileChanged = () =>
@@ -588,13 +602,21 @@ export default function EmployeeMasterfilePage() {
   const [profileImageRemoved, setProfileImageRemoved] = useState(false);
   const [signatureRemoved, setSignatureRemoved] = useState(false);
 
+  // "Delete" ay archive na. Pareho ang pangalan ng state para kaunti ang gagalawin.
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [recordToDelete, setRecordToDelete] = useState<Employee | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [archiveReason, setArchiveReason] = useState("");
 
-  // Row ids currently mid-flight on the quick status dropdown, so we can
-  // disable just that row's select instead of the whole table.
-  const [statusUpdatingId, setStatusUpdatingId] = useState<number | null>(null);
+  // Status change dialog (reason + effective date + separation cause).
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [statusTarget, setStatusTarget] = useState<Employee | null>(null);
+  const [statusNext, setStatusNext] = useState<EmployeeStatus | null>(null);
+  const [statusEffectiveDate, setStatusEffectiveDate] = useState(todayYMD());
+  const [statusReason, setStatusReason] = useState("");
+  const [statusCause, setStatusCause] = useState("");
+  const [statusRemarks, setStatusRemarks] = useState("");
+  const [statusSubmitting, setStatusSubmitting] = useState(false);
 
   // ── COE generation (per-employee, launched from the masterfile) ──
   const [coeDialogOpen, setCoeDialogOpen] = useState(false);
@@ -733,7 +755,7 @@ export default function EmployeeMasterfilePage() {
 
   const openAddDialog = () => {
     setEditingId(null);
-    setFormData(emptyEmployee());
+    setFormData({ ...emptyEmployee(), pds: emptyPds() } as any);
     setFormErrors({});
     setProfileImageFile(null);
     setSignatureFile(null);
@@ -773,7 +795,18 @@ export default function EmployeeMasterfilePage() {
     setProfileImageRemoved(false);
     setSignatureRemoved(false);
     const token = localStorage.getItem("adminSessionActive");
-    const { id, created_at, updated_at, allowances, ...rest } = employee;
+    const {
+      id,
+      created_at,
+      updated_at,
+      allowances,
+      office,
+      is_gsis_member,
+      is_separated,
+      compulsory_retirement_date,
+      deleted_at,
+      ...rest
+    } = employee as any;
 
     let positionHistory: EmployeeFormData["position_history"] = [];
 
@@ -825,6 +858,9 @@ export default function EmployeeMasterfilePage() {
       position_history: positionHistory,
       allowances: allowancesToFormState(allowances),
       de_minimis: rest.de_minimis ?? "",
+      pds: mergePds(
+        typeof rest.pds === "string" ? JSON.parse(rest.pds) : rest.pds,
+      ),
       // Already regular, OR the scheduled date has been reached
       is_regular:
         Boolean(rest.is_regular) || (!!regDate && regDate <= todayYMD()),
@@ -863,6 +899,15 @@ export default function EmployeeMasterfilePage() {
     if (formErrors[field])
       setFormErrors((prev) => ({ ...prev, [field]: false }));
   };
+
+  const handlePdsChange = (patch: Partial<PdsData>) =>
+    setFormData(
+      (prev) =>
+        ({
+          ...prev,
+          pds: { ...mergePds((prev as any).pds), ...patch },
+        }) as any,
+    );
 
   const handleCopyEmail = async (email: string) => {
     try {
@@ -913,8 +958,15 @@ export default function EmployeeMasterfilePage() {
       if (!formData[field] || String(formData[field]).trim() === "")
         errors[field] = true;
     }
-    if (formData.is_regular && !formData.regularization_date) {
-      errors.regularization_date = true;
+    // LGU: walang regularization date. Employment type ang nagde-define nito.
+    if (
+      formData.employment_type &&
+      ["Casual", "Coterminous", "Job Order", "Contract of Service"].includes(
+        formData.employment_type,
+      ) &&
+      !formData.appointment_expiry_date
+    ) {
+      errors.appointment_expiry_date = true;
     }
     setFormErrors(errors);
 
@@ -1058,57 +1110,98 @@ export default function EmployeeMasterfilePage() {
     }
   };
 
-  // Quick status change straight from the table row — no need to open the
-  // full edit dialog just to flip Active -> On Leave etc. Optimistic update
-  // with rollback if the PUT fails.
-  const handleQuickStatusChange = async (
-    employee: Employee,
-    status: EmployeeStatus,
-  ) => {
+  // Pumili ng bagong status sa row -> bubukas ang dialog (reason + effective date).
+  // Walang optimistic update: ang server ang source of truth.
+  const openStatusDialog = (employee: Employee, status: EmployeeStatus) => {
     if (status === employee.status) return;
-    const previousStatus = employee.status;
+    setStatusTarget(employee);
+    setStatusNext(status);
+    setStatusEffectiveDate(todayYMD());
+    setStatusReason("");
+    setStatusCause("");
+    setStatusRemarks("");
+    setStatusDialogOpen(true);
+  };
+
+  const submitStatusChange = async () => {
+    if (!statusTarget || !statusNext) return;
+
+    const isSeparation = SEPARATED_STATUSES.includes(statusNext);
+
+    if (!statusEffectiveDate) {
+      toast.error("Please set the effective date.");
+
+      return;
+    }
+    if (!statusReason.trim()) {
+      toast.error("Please enter a reason for the status change.");
+
+      return;
+    }
+    if (isSeparation && !statusCause) {
+      toast.error("Please choose the cause of separation.");
+
+      return;
+    }
+
     const token = localStorage.getItem("adminSessionActive");
 
-    setStatusUpdatingId(employee.id);
-    setEmployees((prev) =>
-      prev.map((e) => (e.id === employee.id ? { ...e, status } : e)),
-    );
-
+    setStatusSubmitting(true);
     try {
-      const { id, created_at, updated_at, ...rest } = employee;
-      const payload = { ...rest, status };
-
-      const response = await fetch(`/api/employee-masterfile/${employee.id}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      const response = await fetch(
+        `/api/employee-masterfile/${statusTarget.id}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            status: statusNext,
+            effective_date: statusEffectiveDate,
+            reason: statusReason.trim(),
+            separation_cause: isSeparation ? statusCause : undefined,
+            remarks: statusRemarks.trim() || undefined,
+          }),
         },
-        body: JSON.stringify(payload),
-      });
+      );
       const data = await response.json();
 
       if (!response.ok || data?.success === false) {
-        throw new Error(data?.message || "Failed to update status");
+        const validationMessage = Object.values(data?.errors ?? {}).flat()[0];
+
+        throw new Error(
+          data?.message ||
+            (typeof validationMessage === "string"
+              ? validationMessage
+              : null) ||
+            "Failed to update status",
+        );
       }
 
-      toast.success(`${getFullName(employee)} is now ${status}.`);
-      notifyMasterfileChanged();
-    } catch (error: any) {
-      // roll back the optimistic update
       setEmployees((prev) =>
         prev.map((e) =>
-          e.id === employee.id ? { ...e, status: previousStatus } : e,
+          e.id === statusTarget.id ? { ...e, ...data.data } : e,
         ),
       );
+      toast.success(`${getFullName(statusTarget)} is now ${statusNext}.`);
+      setStatusDialogOpen(false);
+      setStatusTarget(null);
+      notifyMasterfileChanged();
+    } catch (error: any) {
       toast.error(error.message || "Failed to update status");
     } finally {
-      setStatusUpdatingId(null);
+      setStatusSubmitting(false);
     }
   };
 
   const handleDelete = async () => {
     if (!recordToDelete) return;
+    if (!archiveReason.trim()) {
+      toast.error("Please enter a reason for archiving this record.");
+
+      return;
+    }
     const token = localStorage.getItem("adminSessionActive");
 
     setDeleting(true);
@@ -1117,20 +1210,27 @@ export default function EmployeeMasterfilePage() {
         `/api/employee-masterfile/${recordToDelete.id}`,
         {
           method: "DELETE",
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ reason: archiveReason.trim() }),
         },
       );
 
-      if (!response.ok) throw new Error();
-      toast.success(
-        `${getFullName(recordToDelete)} removed from the masterfile`,
-      );
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+
+        throw new Error(data?.message || "Failed to archive employee record");
+      }
+      toast.success(`${getFullName(recordToDelete)} was archived`);
       setEmployees((prev) => prev.filter((e) => e.id !== recordToDelete.id));
       setDeleteDialogOpen(false);
       setRecordToDelete(null);
+      setArchiveReason("");
       notifyMasterfileChanged();
-    } catch {
-      toast.error("Failed to delete employee record");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to archive employee record");
     } finally {
       setDeleting(false);
     }
@@ -1138,6 +1238,7 @@ export default function EmployeeMasterfilePage() {
 
   const openDeleteDialog = (employee: Employee) => {
     setRecordToDelete(employee);
+    setArchiveReason("");
     setDeleteDialogOpen(true);
   };
 
@@ -1155,12 +1256,8 @@ export default function EmployeeMasterfilePage() {
   // ── Clearance FORM generation helper ──
 
   const openClearanceDialog = (employee: Employee) => {
-    const deptKey = normalizeClearanceDepartment(employee.department);
-
-    if (!deptKey) {
-      toast.error(
-        `No clearance form template for "${employee.department || "—"}". Set this employee's department to IT, Multimedia, Studio, or Admin first.`,
-      );
+    if (!employee.department) {
+      toast.error("Set this employee's department first.");
 
       return;
     }
@@ -1636,10 +1733,10 @@ export default function EmployeeMasterfilePage() {
                   </Button>
                 </DialogTrigger>
 
-                <DialogContent className="max-h-[85vh] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-2xl">
-                  <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2 text-2xl">
-                      <UserPlus className="h-6 w-6 text-blue-600" />
+                <DialogContent className="flex h-[90vh] max-h-[90vh] w-[calc(100%-2rem)] !max-w-6xl flex-col gap-0 overflow-hidden p-0 sm:!max-w-6xl">
+                  <DialogHeader className="shrink-0 border-b border-slate-200 bg-white px-6 py-4 text-left">
+                    <DialogTitle className="flex items-center gap-2 text-xl">
+                      <UserPlus className="h-5 w-5 text-blue-600" />
                       {editingId ? "Edit Employee" : "Add New Employee"}
                     </DialogTitle>
 
@@ -1650,29 +1747,35 @@ export default function EmployeeMasterfilePage() {
                     </DialogDescription>
                   </DialogHeader>
 
-                  <EmployeeForm
-                    data={formData}
-                    employeeId={editingId}
-                    errors={formErrors}
-                    profileImageFile={profileImageFile}
-                    profileImageRemoved={profileImageRemoved}
-                    showPositionChangeSection={!!editingId}
-                    signatureFile={signatureFile}
-                    signatureRemoved={signatureRemoved}
-                    uploadingFiles={
-                      submitting && Boolean(profileImageFile || signatureFile)
-                    }
-                    onAllowanceChange={handleAllowanceChange}
-                    onChange={handleFieldChange}
-                    onProfileImageChange={handleProfileImageChange}
-                    onRemoveProfileImage={removeProfileImage}
-                    onRemoveSignature={removeSignature}
-                    onRestoreProfileImage={() => setProfileImageRemoved(false)}
-                    onRestoreSignature={() => setSignatureRemoved(false)}
-                    onSignatureChange={handleSignatureChange}
-                  />
+                  <div className="min-h-0 flex-1">
+                    <EmployeeForm
+                      data={formData}
+                      employeeId={editingId}
+                      errors={formErrors}
+                      pds={mergePds((formData as any).pds)}
+                      profileImageFile={profileImageFile}
+                      profileImageRemoved={profileImageRemoved}
+                      showPositionChangeSection={!!editingId}
+                      signatureFile={signatureFile}
+                      signatureRemoved={signatureRemoved}
+                      uploadingFiles={
+                        submitting && Boolean(profileImageFile || signatureFile)
+                      }
+                      onAllowanceChange={handleAllowanceChange}
+                      onChange={handleFieldChange}
+                      onPdsChange={handlePdsChange}
+                      onProfileImageChange={handleProfileImageChange}
+                      onRemoveProfileImage={removeProfileImage}
+                      onRemoveSignature={removeSignature}
+                      onRestoreProfileImage={() =>
+                        setProfileImageRemoved(false)
+                      }
+                      onRestoreSignature={() => setSignatureRemoved(false)}
+                      onSignatureChange={handleSignatureChange}
+                    />
+                  </div>
 
-                  <DialogFooter className="mt-4 gap-2">
+                  <DialogFooter className="shrink-0 gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3">
                     <Button
                       disabled={submitting}
                       type="button"
@@ -2004,8 +2107,11 @@ export default function EmployeeMasterfilePage() {
 
                           {/* Department */}
                           <TableCell className="hidden max-w-[180px] md:table-cell">
-                            <span className="block truncate text-sm text-slate-600">
-                              {employee.department || "—"}
+                            <span
+                              className="block truncate text-sm text-slate-600"
+                              title={employee.department}
+                            >
+                              {getDepartmentCode(employee.department) || "—"}
                             </span>
                           </TableCell>
 
@@ -2016,9 +2122,9 @@ export default function EmployeeMasterfilePage() {
                               <span className="truncate text-sm text-slate-600">
                                 {employee.position || "—"}
                               </span>
-                              {employee.is_regular ? (
+                              {(employee as any).employment_type ? (
                                 <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
-                                  Regular
+                                  {(employee as any).employment_type}
                                 </span>
                               ) : null}
                             </div>
@@ -2033,22 +2139,18 @@ export default function EmployeeMasterfilePage() {
                           <TableCell className="whitespace-nowrap">
                             <div className="flex flex-col items-start gap-1">
                               <Select
-                                disabled={statusUpdatingId === employee.id}
                                 value={employee.status}
                                 onValueChange={(v) =>
-                                  handleQuickStatusChange(
+                                  openStatusDialog(
                                     employee,
                                     v as EmployeeStatus,
                                   )
                                 }
                               >
                                 <SelectTrigger
-                                  className={`h-8 w-[110px] rounded-full px-2 py-1 text-xs font-semibold shadow-none focus:ring-0 focus:ring-offset-0 ${STATUS_BADGE_CLASSES[employee.status]}`}
+                                  className={`h-8 w-[150px] rounded-full px-2 py-1 text-xs font-semibold shadow-none focus:ring-0 focus:ring-offset-0 ${STATUS_BADGE_CLASSES[employee.status]}`}
                                 >
                                   <span className="inline-flex items-center gap-1.5">
-                                    {statusUpdatingId === employee.id && (
-                                      <Loader className="h-3 w-3 animate-spin" />
-                                    )}
                                     <SelectValue />
                                   </span>
                                 </SelectTrigger>
@@ -2167,16 +2269,16 @@ export default function EmployeeMasterfilePage() {
                                 <Pencil className="h-4 w-4" />
                               </Button>
 
-                              {/* Opens the single shared delete dialog below */}
+                              {/* Opens the single shared archive dialog below */}
                               <Button
-                                aria-label={`Delete ${getFullName(employee)}`}
+                                aria-label={`Archive ${getFullName(employee)}`}
                                 className="h-9 w-9 rounded-lg border-slate-200 text-slate-500 shadow-none hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                                 size="icon"
-                                title="Delete employee"
+                                title="Archive employee record"
                                 variant="outline"
                                 onClick={() => openDeleteDialog(employee)}
                               >
-                                <Trash2 className="h-4 w-4" />
+                                <Archive className="h-4 w-4" />
                               </Button>
                             </div>
                           </TableCell>
@@ -2228,25 +2330,46 @@ export default function EmployeeMasterfilePage() {
         </Card>
       </div>
 
-      {/* ── Single shared delete dialog (replaces one-per-row) ── */}
+      {/* ── Single shared archive dialog (soft delete, may reason) ── */}
       <Dialog
         open={deleteDialogOpen}
         onOpenChange={(open) => {
           setDeleteDialogOpen(open);
-          if (!open) setRecordToDelete(null);
+          if (!open) {
+            setRecordToDelete(null);
+            setArchiveReason("");
+          }
         }}
       >
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
-            <DialogTitle>Delete Employee Record</DialogTitle>
+            <DialogTitle>Archive Employee Record</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete{" "}
               <span className="font-semibold text-slate-900">
-                {recordToDelete ? getFullName(recordToDelete) : "this employee"}
+                {recordToDelete ? getFullName(recordToDelete) : "This employee"}
               </span>
-              &apos;s record? This action cannot be undone.
+              &apos;s record will be archived, not permanently deleted. Use this
+              only for erroneous or duplicate entries. For employees who left
+              the service, change their status instead (Resigned, Retired,
+              etc.).
             </DialogDescription>
           </DialogHeader>
+
+          <div className="space-y-1.5">
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="archive-reason"
+            >
+              Reason <span className="text-red-500">*</span>
+            </label>
+            <textarea
+              className="min-h-[90px] w-full rounded-md border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
+              id="archive-reason"
+              placeholder="e.g. Duplicate entry, encoded in error"
+              value={archiveReason}
+              onChange={(event) => setArchiveReason(event.target.value)}
+            />
+          </div>
 
           <DialogFooter className="gap-2">
             <Button
@@ -2255,18 +2378,118 @@ export default function EmployeeMasterfilePage() {
               onClick={() => {
                 setDeleteDialogOpen(false);
                 setRecordToDelete(null);
+                setArchiveReason("");
               }}
             >
               Cancel
             </Button>
 
             <Button
-              disabled={deleting}
+              disabled={deleting || !archiveReason.trim()}
               variant="destructive"
               onClick={handleDelete}
             >
               {deleting && <Loader className="mr-2 h-4 w-4 animate-spin" />}
-              Delete Record
+              Archive Record
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Status change dialog (reason + effective date + separation cause) ── */}
+      <Dialog
+        open={statusDialogOpen}
+        onOpenChange={(open) => {
+          if (statusSubmitting) return;
+          setStatusDialogOpen(open);
+          if (!open) setStatusTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Change Employee Status</DialogTitle>
+            <DialogDescription>
+              {statusTarget ? getFullName(statusTarget) : "This employee"}:{" "}
+              <span className="font-semibold text-slate-900">
+                {statusTarget?.status}
+              </span>{" "}
+              →{" "}
+              <span className="font-semibold text-slate-900">{statusNext}</span>
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-slate-700">
+                Effective date <span className="text-red-500">*</span>
+              </label>
+              <Input
+                type="date"
+                value={statusEffectiveDate}
+                onChange={(event) => setStatusEffectiveDate(event.target.value)}
+              />
+            </div>
+
+            {statusNext && SEPARATED_STATUSES.includes(statusNext) && (
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-slate-700">
+                  Cause of separation <span className="text-red-500">*</span>
+                </label>
+                <Select value={statusCause} onValueChange={setStatusCause}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select cause" />
+                  </SelectTrigger>
+                  <SelectContent className="z-[999] border border-slate-200 bg-white text-slate-900 shadow-xl">
+                    {SEPARATION_CAUSES.map((cause) => (
+                      <SelectItem key={cause} value={cause}>
+                        {cause}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-slate-700">
+                Reason <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                className="min-h-[80px] w-full rounded-md border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                placeholder="e.g. Letter of resignation received"
+                value={statusReason}
+                onChange={(event) => setStatusReason(event.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-slate-700">
+                Remarks (optional)
+              </label>
+              <Input
+                value={statusRemarks}
+                onChange={(event) => setStatusRemarks(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button
+              disabled={statusSubmitting}
+              variant="outline"
+              onClick={() => setStatusDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="bg-gradient-to-r from-blue-600 to-purple-600 text-white"
+              disabled={statusSubmitting}
+              onClick={submitStatusChange}
+            >
+              {statusSubmitting && (
+                <Loader className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Confirm Change
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2358,8 +2581,9 @@ export default function EmployeeMasterfilePage() {
             <DialogTitle className="flex items-center justify-center gap-2 text-xl sm:justify-start">
               {anniversaryCelebrants.length === 1
                 ? `Happy ${formatYears(
-                    getAnniversaryYears(anniversaryCelebrants[0].date_hired) ??
-                      1,
+                    getAnniversaryYears(
+                      getServiceStart(anniversaryCelebrants[0]),
+                    ) ?? 1,
                   )}, ${(anniversaryCelebrants[0] as any).first_name ?? "there"}!`
                 : "Happy Work Anniversary!"}
             </DialogTitle>
@@ -2373,7 +2597,7 @@ export default function EmployeeMasterfilePage() {
 
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto py-1">
             {anniversaryCelebrants.map((e) => {
-              const years = getAnniversaryYears(e.date_hired);
+              const years = getAnniversaryYears(getServiceStart(e));
 
               return (
                 <div
@@ -2455,23 +2679,57 @@ export default function EmployeeMasterfilePage() {
                       />
                       <InfoRow label="Position" value={viewRecord.position} />
                       <InfoRow
-                        label="Date Hired"
-                        value={formatDate(viewRecord.date_hired)}
+                        label="Employment Type"
+                        value={(viewRecord as any).employment_type}
+                      />
+                      <InfoRow label="Status" value={viewRecord.status} />
+                      <InfoRow
+                        label="Original Appointment"
+                        value={formatDate(
+                          (viewRecord as any).original_appointment_date ||
+                            viewRecord.date_hired,
+                        )}
                       />
                       <InfoRow
-                        label="Employment Type"
-                        value={
-                          viewRecord.is_regular ? "Regular" : "Probationary"
-                        }
+                        label="Latest Appointment"
+                        value={formatDate(
+                          (viewRecord as any).latest_appointment_date,
+                        )}
                       />
-                      {viewRecord.is_regular ? (
+                      {(viewRecord as any).appointment_expiry_date ? (
                         <InfoRow
-                          label="Date Regularized"
-                          value={formatDate(viewRecord.regularization_date)}
+                          label="Appointment / Contract Expiry"
+                          value={formatDate(
+                            (viewRecord as any).appointment_expiry_date,
+                          )}
                         />
                       ) : null}
-
-                      <InfoRow label="Status" value={viewRecord.status} />
+                      <InfoRow
+                        label="CSC Eligibility"
+                        value={(viewRecord as any).csc_eligibility}
+                      />
+                      <InfoRow
+                        label="SALN"
+                        value={
+                          (viewRecord as any).saln_status
+                            ? `${(viewRecord as any).saln_status}${(viewRecord as any).saln_year ? ` (${(viewRecord as any).saln_year})` : ""}`
+                            : ""
+                        }
+                      />
+                      {(viewRecord as any).separation_date ? (
+                        <>
+                          <InfoRow
+                            label="Separation Date"
+                            value={formatDate(
+                              (viewRecord as any).separation_date,
+                            )}
+                          />
+                          <InfoRow
+                            label="Separation Cause"
+                            value={(viewRecord as any).separation_cause}
+                          />
+                        </>
+                      ) : null}
                     </div>
                   </div>
 
@@ -2506,9 +2764,17 @@ export default function EmployeeMasterfilePage() {
                       Government ID Numbers
                     </p>
                     <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                      {isGsisMember(viewRecord) ? (
+                        <InfoRow
+                          label="GSIS BP No."
+                          value={
+                            (viewRecord as any).gsis_bp_number || PENDING_LABEL
+                          }
+                        />
+                      ) : null}
                       <InfoRow
-                        label="SSS"
-                        value={viewRecord.sss_number || PENDING_LABEL}
+                        label="SSS (optional)"
+                        value={viewRecord.sss_number}
                       />
                       <InfoRow
                         label="PhilHealth"
@@ -2808,6 +3074,9 @@ export default function EmployeeMasterfilePage() {
       {/* ── Generate Clearance FORM dialog, same launch points as the COE one ── */}
       <ClearanceDialog
         employee={clearanceTargetEmployee}
+        templateKey={getDepartmentCode(
+          clearanceTargetEmployee?.department,
+        ).toLowerCase()}
         open={clearanceDialogOpen}
         onOpenChange={setClearanceDialogOpen}
       />
